@@ -1,0 +1,32 @@
+{% extends 'base.html' %}
+{% block page_title %}{{ 'Cập nhật sản phẩm' if product else 'Thêm sản phẩm' }}{% endblock %}
+{% block content %}
+<div class="card form-card">
+  <div class="card-header"><h2>{{ 'Cập nhật sản phẩm' if product else 'Thêm sản phẩm mới' }}</h2></div>
+  <div class="card-body">
+    <form method="post" class="form-grid two-cols">
+      <input type="hidden" name="csrf_token" value="{{ session.get('_csrf_token', '') }}">
+      <div>
+        <label class="form-label">Tên sản phẩm</label>
+        <input class="form-input" type="text" name="name" value="{{ product.name if product else '' }}" required>
+      </div>
+      <div>
+        <label class="form-label">Loại sản phẩm</label>
+        <input class="form-input" type="text" name="category" value="{{ product.category if product else '' }}">
+      </div>
+      <div>
+        <label class="form-label">Đơn giá</label>
+        <input class="form-input" type="number" min="0" name="unit_price" value="{{ product.unit_price if product else '' }}" required>
+      </div>
+      <div>
+        <label class="form-label">Tồn kho</label>
+        <input class="form-input" type="number" min="0" name="stock" value="{{ product.stock if product else '0' }}" required>
+      </div>
+      <div class="form-actions span-2">
+        <a class="btn btn-secondary" href="{{ url_for('products.index') }}">Quay lại</a>
+        <button class="btn btn-primary" type="submit">Lưu dữ liệu</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}

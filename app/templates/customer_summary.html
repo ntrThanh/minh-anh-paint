@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Tổng hóa đơn - {{ summary.phone }}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
+</head>
+<body class="print-page">
+  <div class="print-actions">
+    <a class="btn btn-secondary" href="{{ url_for('bills.index') }}">Quay lại</a>
+    <button class="btn btn-primary" type="button" onclick="window.print()">In tổng hóa đơn</button>
+  </div>
+
+  <main class="invoice-sheet">
+    <header class="invoice-header">
+      <div>
+        <h1>CỬA HÀNG SƠN MINH ANH</h1>
+        <div class="invoice-line">Địa chỉ:</div>
+        <div class="invoice-line">Điện thoại:</div>
+        <div class="invoice-line">Thư điện tử:</div>
+      </div>
+      <div class="invoice-title-block">
+        <h2>TỔNG HÓA ĐƠN THEO KHÁCH HÀNG</h2>
+        <div>Số điện thoại: {{ summary.phone }}</div>
+        <div>Ngày in: {{ now.strftime('%d/%m/%Y') }}</div>
+      </div>
+    </header>
+
+    <section class="customer-summary-box">
+      <div><strong>Tên khách hàng:</strong> {{ summary.buyer_names }}</div>
+      <div><strong>Số hóa đơn:</strong> {{ summary.invoice_count }}</div>
+      <div><strong>Lần mua gần nhất:</strong> {{ summary.last_purchase[:16] }}</div>
+      <div><strong>Tổng thanh toán:</strong> {{ '{:,.0f}'.format(summary.total_amount) }} đ</div>
+    </section>
+
+    <table class="invoice-table customer-summary-table">
+      <thead>
+        <tr>
+          <th>STT</th>
+          <th>MÃ HÓA ĐƠN</th>
+          <th>NGÀY MUA</th>
+          <th>NGƯỜI BÁN</th>
+          <th>TẠM TÍNH</th>
+          <th>CHIẾT KHẤU</th>
+          <th>THANH TOÁN</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for bill in bills %}
+        <tr>
+          <td>{{ loop.index }}</td>
+          <td>{{ bill.code }}</td>
+          <td>{{ bill.sale_date[:16] }}</td>
+          <td>{{ bill.seller_name }}</td>
+          <td>{{ '{:,.0f}'.format(bill.subtotal_amount or bill.total_amount) }}</td>
+          <td>{{ '{:,.0f}'.format(bill.discount_amount or 0) }}</td>
+          <td>{{ '{:,.0f}'.format(bill.total_amount) }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+
+    <section class="invoice-summary">
+      <div></div>
+      <div class="invoice-summary-table">
+        <div><strong>Tạm tính:</strong></div>
+        <div>{{ '{:,.0f}'.format(summary.subtotal_amount) }}</div>
+        <div><strong>Chiết khấu:</strong></div>
+        <div>{{ '{:,.0f}'.format(summary.discount_amount) }}</div>
+        <div><strong>Tổng thanh toán:</strong></div>
+        <div><strong>{{ '{:,.0f}'.format(summary.total_amount) }}</strong></div>
+      </div>
+    </section>
+  </main>
+
+  {% if request.args.get('autoprint') %}
+  <script>
+    window.addEventListener('load', () => setTimeout(() => window.print(), 300));
+  </script>
+  {% endif %}
+</body>
+</html>

@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{{ bill.code }} - Hóa đơn bán hàng</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
+</head>
+<body class="print-page">
+  <div class="print-actions">
+    <a class="btn btn-secondary" href="{{ url_for('bills.detail', bill_id=bill.id) }}">Quay lại</a>
+    <button class="btn btn-primary" type="button" onclick="window.print()">In hóa đơn</button>
+  </div>
+
+  <main class="invoice-sheet">
+    <header class="invoice-header">
+      <div>
+        <h1>CỬA HÀNG SƠN MINH ANH</h1>
+        <div class="invoice-line">Địa chỉ:</div>
+        <div class="invoice-line">Điện thoại:</div>
+        <div class="invoice-line">Thư điện tử:</div>
+        <div class="invoice-line"><strong>Tên khách hàng:</strong> {{ bill.buyer_name }}</div>
+        <div class="invoice-line"><strong>Địa chỉ:</strong></div>
+        <div class="invoice-line"><strong>Số điện thoại:</strong> {{ bill.buyer_phone or '' }}</div>
+      </div>
+      <div class="invoice-title-block">
+        <h2>HÓA ĐƠN BÁN HÀNG</h2>
+        <div>Mã hóa đơn: {{ bill.code }}</div>
+        <div>Ngày: {{ bill.sale_date[:10] }}</div>
+      </div>
+    </header>
+
+    <table class="invoice-table">
+      <thead>
+        <tr>
+          <th>STT</th>
+          <th>TÊN SẢN PHẨM</th>
+          <th>SỐ LƯỢNG</th>
+          <th>ĐƠN VỊ</th>
+          <th>ĐƠN GIÁ</th>
+          <th>THÀNH TIỀN</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for item in items %}
+        <tr>
+          <td>{{ loop.index }}</td>
+          <td>{{ item.product_name }}</td>
+          <td>{{ item.quantity }}</td>
+          <td></td>
+          <td>{{ '{:,.0f}'.format(item.unit_price) }}</td>
+          <td>{{ '{:,.0f}'.format(item.subtotal) }}</td>
+        </tr>
+        {% endfor %}
+        {% for _ in range(empty_rows) %}
+        <tr>
+          <td>{{ items|length + loop.index }}</td>
+          <td></td>
+          <td></td>
+          <td></td>
+          <td></td>
+          <td></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+
+    <section class="invoice-summary">
+      <div></div>
+      <div class="invoice-summary-table">
+        <div><strong>Cộng:</strong></div>
+        <div>{{ '{:,.0f}'.format(bill.subtotal_amount or bill.total_amount) }}</div>
+        <div><strong>Chiết khấu:</strong></div>
+        <div>{{ '{:,.0f}'.format(bill.discount_amount or 0) }} ({{ bill.discount_percent or 0 }}%)</div>
+        <div><strong>TỔNG TIỀN THANH TOÁN:</strong></div>
+        <div><strong>{{ '{:,.0f}'.format(bill.total_amount) }}</strong></div>
+      </div>
+    </section>
+
+    <div class="invoice-read">
+      <strong>Bằng chữ:</strong> ........................................................................................................................
+    </div>
+
+    <div class="invoice-payment">
+      <span>Thanh toán:</span>
+      <span>□ Tiền mặt</span>
+      <span>□ Chuyển khoản</span>
+      <span>Số tài khoản:</span>
+    </div>
+
+    <section class="invoice-signatures">
+      <div>
+        <strong>KHÁCH HÀNG</strong>
+        <span>(Ký, ghi rõ họ tên)</span>
+      </div>
+      <div>
+        <strong>NGƯỜI BÁN HÀNG</strong>
+        <span>(Ký, ghi rõ họ tên)</span>
+        <em>{{ bill.seller_name }}</em>
+      </div>
+    </section>
+
+    <footer class="invoice-footer">
+      Cảm ơn quý khách đã tin tưởng mua hàng tại Cửa Hàng Sơn Minh Anh - Hẹn gặp lại!
+    </footer>
+  </main>
+
+  {% if request.args.get('autoprint') %}
+  <script>
+    window.addEventListener('load', () => setTimeout(() => window.print(), 300));
+  </script>
+  {% endif %}
+</body>
+</html>

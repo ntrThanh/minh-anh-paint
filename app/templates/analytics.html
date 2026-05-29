@@ -1,0 +1,50 @@
+{% extends 'base.html' %}
+{% block page_title %}Phân tích dữ liệu{% endblock %}
+{% block content %}
+<div class="card p-16 mb-16">
+  <form class="filter-grid analytics-filter" method="get">
+    <input class="form-input" type="date" name="date_from" value="{{ date_from }}">
+    <input class="form-input" type="date" name="date_to" value="{{ date_to }}">
+    <button class="btn btn-primary" type="submit">Xem báo cáo</button>
+  </form>
+</div>
+
+<div class="grid cards-2 mb-16">
+  <div class="stat-card"><div class="stat-label">Tổng doanh thu</div><div class="stat-value">{{ '{:,.0f}'.format(summary.total_revenue or 0) }} đ</div></div>
+  <div class="stat-card"><div class="stat-label">Tổng số hóa đơn</div><div class="stat-value">{{ summary.total_bills }}</div></div>
+</div>
+
+<div class="grid content-2">
+  <div class="card">
+    <div class="card-header"><h2>Doanh thu theo ngày</h2></div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Ngày</th><th>Số hóa đơn</th><th>Doanh thu</th></tr></thead>
+        <tbody>
+          {% for row in daily %}
+          <tr><td>{{ row.day }}</td><td>{{ row.count }}</td><td>{{ '{:,.0f}'.format(row.revenue or 0) }} đ</td></tr>
+          {% else %}
+          <tr><td colspan="3" class="center muted">Không có dữ liệu trong khoảng ngày đã chọn.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-header"><h2>Sản phẩm bán chạy</h2></div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Sản phẩm</th><th>Số lượng</th><th>Doanh thu</th></tr></thead>
+        <tbody>
+          {% for row in top_products %}
+          <tr><td>{{ row.product_name }}</td><td>{{ row.qty }}</td><td>{{ '{:,.0f}'.format(row.revenue or 0) }} đ</td></tr>
+          {% else %}
+          <tr><td colspan="3" class="center muted">Chưa có dữ liệu sản phẩm.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}

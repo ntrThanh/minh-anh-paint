@@ -1,0 +1,115 @@
+{% extends 'base.html' %}
+{% block page_title %}Quản lý hóa đơn{% endblock %}
+{% block content %}
+<div class="card p-16 mb-16">
+  <form class="filter-grid" method="get">
+    <input class="form-input" type="text" name="q" value="{{ search }}" placeholder="Mã hóa đơn, khách hàng, số điện thoại">
+    <input class="form-input" type="date" name="date_from" value="{{ date_from }}">
+    <input class="form-input" type="date" name="date_to" value="{{ date_to }}">
+    <input class="form-input" type="text" name="seller" value="{{ seller }}" placeholder="Tên người bán">
+    <button class="btn btn-primary" type="submit">Lọc</button>
+    <a class="btn btn-secondary" href="{{ url_for('bills.index') }}">Đặt lại</a>
+    <a class="btn btn-secondary" href="{{ url_for('bills.export_excel', date_from=date_from, date_to=date_to) }}">Xuất bảng tính</a>
+    <button class="btn btn-secondary" type="button" id="open_customer_total_modal">Chức năng</button>
+  </form>
+</div>
+
+<div class="card">
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr><th>Mã hóa đơn</th><th>Người mua</th><th>SĐT</th><th>Người bán</th><th>Ngày mua</th><th>Tổng tiền</th><th>Thao tác</th></tr>
+      </thead>
+      <tbody>
+        {% for bill in bills %}
+        <tr>
+          <td>{{ bill.code }}</td>
+          <td>{{ bill.buyer_name }}</td>
+          <td>{{ bill.buyer_phone }}</td>
+          <td>{{ bill.seller_name }}</td>
+          <td>{{ bill.sale_date[:16] }}</td>
+          <td>{{ '{:,.0f}'.format(bill.total_amount) }} đ</td>
+          <td>
+            <div class="action-row">
+              <a class="btn btn-sm btn-secondary" href="{{ url_for('bills.detail', bill_id=bill.id) }}">Xem</a>
+              <a class="btn btn-sm btn-secondary" href="{{ url_for('bills.create', reuse_from=bill.id) }}">Dùng lại</a>
+              <a class="btn btn-sm btn-secondary" href="{{ url_for('bills.export_detail_excel', bill_id=bill.id) }}">Bảng tính</a>
+              <form method="post" action="{{ url_for('bills.delete', bill_id=bill.id) }}" onsubmit="return confirm('Xóa hóa đơn này?')">
+                <input type="hidden" name="csrf_token" value="{{ session.get('_csrf_token', '') }}">
+                <button class="btn btn-sm btn-danger" type="submit">Xóa</button>
+              </form>
+            </div>
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="7" class="center muted">Chưa có hóa đơn nào.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="modal-overlay" id="customer_total_modal" hidden>
+  <div class="modal-panel" role="dialog" aria-modal="true" aria-labelledby="customer_total_title">
+    <div class="modal-header">
+      <h2 id="customer_total_title">Tổng hóa đơn theo khách hàng</h2>
+      <button class="modal-close" type="button" id="close_customer_total_modal" aria-label="Đóng">×</button>
+    </div>
+    <div class="modal-body">
+      <label>
+        <span class="form-label">Số điện thoại khách hàng</span>
+        <input class="form-input" id="customer_total_phone" type="tel" placeholder="Nhập số điện thoại">
+      </label>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-secondary" type="button" id="cancel_customer_total_modal">Đóng</button>
+      <button class="btn btn-primary" type="button" id="export_customer_total_btn">Xuất tổng hóa đơn</button>
+      <button class="btn btn-primary" type="button" id="print_customer_invoices_btn">In hóa đơn</button>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+  const customerModal = document.getElementById('customer_total_modal');
+  const customerPhoneInput = document.getElementById('customer_total_phone');
+  const openCustomerModal = () => {
+    customerModal.hidden = false;
+    customerPhoneInput.focus();
+  };
+  const closeCustomerModal = () => {
+    customerModal.hidden = true;
+    customerPhoneInput.value = '';
+  };
+  const getCustomerPhone = () => customerPhoneInput.value.trim();
+
+  document.getElementById('open_customer_total_modal')?.addEventListener('click', openCustomerModal);
+  document.getElementById('close_customer_total_modal')?.addEventListener('click', closeCustomerModal);
+  document.getElementById('cancel_customer_total_modal')?.addEventListener('click', closeCustomerModal);
+  customerModal?.addEventListener('click', event => {
+    if (event.target === customerModal) closeCustomerModal();
+  });
+  document.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && !customerModal.hidden) closeCustomerModal();
+  });
+  document.getElementById('export_customer_total_btn')?.addEventListener('click', () => {
+    const phone = getCustomerPhone();
+    if (!phone) {
+      alert('Vui lòng nhập số điện thoại khách hàng.');
+      customerPhoneInput.focus();
+      return;
+    }
+    window.location = `{{ url_for('bills.customer_summary') }}?phone=${encodeURIComponent(phone)}&autoprint=1`;
+  });
+  document.getElementById('print_customer_invoices_btn')?.addEventListener('click', () => {
+    const phone = getCustomerPhone();
+    if (!phone) {
+      alert('Vui lòng nhập số điện thoại khách hàng.');
+      customerPhoneInput.focus();
+      return;
+    }
+    window.location = `{{ url_for('bills.print_customer_invoices') }}?phone=${encodeURIComponent(phone)}&autoprint=1`;
+  });
+</script>
+{% endblock %}

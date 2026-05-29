@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{% block title %}Sơn Minh Anh{% endblock %}</title>
+  <meta name="csrf-token" content="{{ session.get('_csrf_token', '') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
+  {% block extra_head %}{% endblock %}
+</head>
+<body>
+  <nav class="sidebar" id="sidebar">
+    <div class="sidebar-header">
+      <div class="brand-logo">MA</div>
+      <div>
+        <div class="brand-title">Sơn Minh Anh</div>
+        <div class="brand-subtitle">Quản lý bán sơn</div>
+      </div>
+    </div>
+
+    <div class="nav-group">
+      <div class="nav-label">Tổng quan</div>
+      <a class="nav-link {% if request.endpoint == 'dashboard.index' %}active{% endif %}" href="{{ url_for('dashboard.index') }}">Tổng quan</a>
+    </div>
+
+    <div class="nav-group">
+      <div class="nav-label">Bán hàng</div>
+      <a class="nav-link {% if request.endpoint == 'bills.index' %}active{% endif %}" href="{{ url_for('bills.index') }}">Danh sách hóa đơn</a>
+      <a class="nav-link {% if request.endpoint == 'bills.create' %}active{% endif %}" href="{{ url_for('bills.create') }}">Tạo hóa đơn mới</a>
+    </div>
+
+    <div class="nav-group">
+      <div class="nav-label">Danh mục</div>
+      <a class="nav-link {% if request.endpoint in ['products.index', 'products.add', 'products.edit'] %}active{% endif %}" href="{{ url_for('products.index') }}">Sản phẩm</a>
+    </div>
+
+    <div class="sidebar-footer">
+      <details class="nav-advanced footer-settings" {% if request.endpoint in ['analytics.index', 'backup.index'] %}open{% endif %}>
+        <summary class="settings-button" aria-label="Cài đặt">
+          <span class="settings-icon">⚙</span>
+          <span>Cài đặt</span>
+        </summary>
+        <div class="settings-menu">
+          <a class="nav-link nav-sub-link {% if request.endpoint == 'analytics.index' %}active{% endif %}" href="{{ url_for('analytics.index') }}">Phân tích</a>
+          <a class="nav-link nav-sub-link {% if request.endpoint == 'backup.index' %}active{% endif %}" href="{{ url_for('backup.index') }}">Sao lưu dữ liệu</a>
+        </div>
+      </details>
+    </div>
+  </nav>
+
+  <main class="main main-auth">
+    <header class="topbar">
+      <div>
+        <button class="menu-toggle" type="button" onclick="document.getElementById('sidebar').classList.toggle('open')">☰</button>
+        <div class="page-heading">{% block page_title %}Tổng quan{% endblock %}</div>
+      </div>
+      <div class="topbar-actions">
+        <span class="muted">{{ now.strftime('%d/%m/%Y') }}</span>
+        <a class="btn btn-primary" href="{{ url_for('bills.create') }}">+ Tạo hóa đơn</a>
+      </div>
+    </header>
+
+    <section class="page-shell">
+      {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+          {% for category, message in messages %}
+            <div class="alert {{ category }}">{{ message }}</div>
+          {% endfor %}
+        {% endif %}
+      {% endwith %}
+      {% block content %}{% endblock %}
+    </section>
+  </main>
+
+  <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+  {% block extra_js %}{% endblock %}
+</body>
+</html>
