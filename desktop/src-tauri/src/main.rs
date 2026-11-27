@@ -4,7 +4,7 @@
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use sma_core::{BoxFut, UpdateBackend, UpdateInfo};
+use sma_core::{BoxFut, UpdateBackend, UpdateInfo, WindowControl};
 use tauri::webview::DownloadEvent;
 use tauri::{AppHandle, Manager, WebviewUrl, WebviewWindowBuilder};
 use tauri_plugin_dialog::{DialogExt, MessageDialogKind};
@@ -56,6 +56,19 @@ impl UpdateBackend for TauriUpdater {
             relaunch_after_exit(&self.app);
             Ok(())
         })
+    }
+}
+
+/// Phóng to/thu nhỏ cửa sổ app bằng zoom gốc của WebView.
+struct TauriWindow {
+    app: AppHandle,
+}
+
+impl WindowControl for TauriWindow {
+    fn set_zoom(&self, zoom: f64) {
+        if let Some(window) = self.app.get_webview_window("main") {
+            let _ = window.set_zoom(zoom);
+        }
     }
 }
 
@@ -165,6 +178,7 @@ fn main() {
                 data_dir: data_dir.clone(),
                 version: app.package_info().version.to_string(),
                 updater,
+                window: Some(Arc::new(TauriWindow { app: handle.clone() })),
             };
             let state = match sma_core::init(config) {
                 Ok(s) => s,
@@ -174,6 +188,7 @@ fn main() {
                 }
             };
 
+            let initial_zoom = sma_core::saved_zoom(&state);
             let addr = tauri::async_runtime::block_on(async {
                 sma_core::start_backup_scheduler(state.clone());
                 sma_core::serve(state, sma_core::DEFAULT_PORT).await
@@ -188,7 +203,7 @@ fn main() {
 
             let url = format!("http://127.0.0.1:{}/dashboard", addr.port()).parse()?;
             let dl_handle = handle.clone();
-            WebviewWindowBuilder::new(app, "main", WebviewUrl::External(url))
+            let window = WebviewWindowBuilder::new(app, "main", WebviewUrl::External(url))
                 .title(APP_TITLE)
                 .inner_size(1280.0, 820.0)
                 .min_inner_size(960.0, 600.0)
@@ -216,6 +231,9 @@ fn main() {
                     true
                 })
                 .build()?;
+            if (initial_zoom - 1.0).abs() > f64::EPSILON {
+                let _ = window.set_zoom(initial_zoom);
+            }
             Ok(())
         })
         .run(tauri::generate_context!())
