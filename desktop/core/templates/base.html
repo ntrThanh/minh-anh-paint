@@ -1,11 +1,12 @@
 <!DOCTYPE html>
-<html lang="vi">
+<html lang="vi"{% if not native_zoom and ui_prefs.zoom != 1 %} style="zoom: {{ ui_prefs.zoom }}"{% endif %}>
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>{% block title %}Sơn Minh Anh{% endblock %}</title>
   <meta name="csrf-token" content="{{ session.get('_csrf_token', '') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
+  <script>window.APP_PREFS = {{ ui_prefs|tojson }}; window.APP_NATIVE_ZOOM = {{ native_zoom|tojson }};</script>
   {% block extra_head %}{% endblock %}
 </head>
 <body>
@@ -43,6 +44,15 @@
         <div class="settings-menu">
           <a class="nav-link nav-sub-link {% if request.endpoint == 'analytics.index' %}active{% endif %}" href="{{ url_for('analytics.index') }}">Phân tích</a>
           <a class="nav-link nav-sub-link {% if request.endpoint == 'backup.index' %}active{% endif %}" href="{{ url_for('backup.index') }}">Sao lưu dữ liệu</a>
+          <div class="zoom-control" role="group" aria-label="Cỡ hiển thị">
+            <span class="zoom-label">Cỡ hiển thị</span>
+            <div class="zoom-buttons">
+              <button type="button" class="zoom-btn" data-zoom="out" title="Thu nhỏ (Ctrl −)" aria-label="Thu nhỏ">−</button>
+              <button type="button" class="zoom-btn zoom-value" data-zoom="reset" title="Về 100% (Ctrl 0)">100%</button>
+              <button type="button" class="zoom-btn" data-zoom="in" title="Phóng to (Ctrl +)" aria-label="Phóng to">+</button>
+            </div>
+            <span class="zoom-hint">Ctrl + / Ctrl − / Ctrl 0</span>
+          </div>
         </div>
       </details>
       <button class="update-button no-transition" type="button" id="update_open_btn">
@@ -96,6 +106,7 @@
 
   <script src="{{ url_for('static', filename='js/feedback.js') }}"></script>
   <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/prefs.js') }}"></script>
   <script src="{{ url_for('static', filename='js/money_input.js') }}"></script>
   {% block extra_js %}{% endblock %}
 </body>

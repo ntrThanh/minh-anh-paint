@@ -8,12 +8,6 @@
     padding: 16px 20px !important;
   }
   
-  .dashboard-grid-3 {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 16px;
-    margin-top: 16px;
-  }
 
   .stat-card-custom {
     padding: 16px 20px !important;
@@ -180,34 +174,39 @@
 {% endblock %}
 
 {% block content %}
-<!-- Metrics cards in a clean row -->
-<div class="metrics-grid">
-  <div class="stat-card-custom">
-    <span class="stat-label-custom">Tổng sản phẩm</span>
-    <span class="stat-value-custom">{{ stats.total_products }}</span>
+<div class="dash-toolbar" id="dash_toolbar">
+  <div class="dash-edit-info">
+    <strong>Đang tùy chỉnh bố cục</strong>
+    <span>Kéo <b>⠿</b> hoặc kéo cả ô để di chuyển · Bấm vào tiêu đề để đổi tên · <b>⇤ ⇥</b> đổi độ rộng · <b>✕</b> ẩn ô</span>
   </div>
-  <div class="stat-card-custom">
-    <span class="stat-label-custom">Tổng hóa đơn</span>
-    <span class="stat-value-custom">{{ stats.total_bills }}</span>
-  </div>
-  <div class="stat-card-custom">
-    <span class="stat-label-custom">Doanh thu hôm nay</span>
-    <span class="stat-value-custom">{{ (stats.revenue_today)|money }} đ</span>
-  </div>
-  <div class="stat-card-custom">
-    <span class="stat-label-custom">Sắp hết hàng</span>
-    <span class="stat-value-custom" style="color: {{ '#ef4444' if stats.low_stock_count > 0 else '#0f172a' }};">
-      {{ stats.low_stock_count }}
-    </span>
+  <div class="dash-hidden-tray" id="dash_hidden_tray" aria-label="Các ô đang ẩn"></div>
+  <div class="dash-toolbar-actions">
+    <button class="btn btn-secondary btn-sm dash-edit-only" type="button" id="dash_reset_btn">Khôi phục mặc định</button>
+    <button class="btn btn-secondary btn-sm" type="button" id="dash_edit_btn" aria-pressed="false">✎ Tùy chỉnh bố cục</button>
   </div>
 </div>
 
-<!-- Three columns layout: Revenue, Top Products, Recent Bills -->
-<div class="dashboard-grid-3">
-  <!-- Column 1: Revenue Chart -->
-  <div class="card dashboard-card">
+<div class="dash-grid" id="dash_grid">
+  <section class="dash-widget stat-card-custom" data-widget="stat-products" data-default-size="3">
+    <span class="stat-label-custom" data-title>Tổng sản phẩm</span>
+    <span class="stat-value-custom">{{ stats.total_products }}</span>
+  </section>
+  <section class="dash-widget stat-card-custom" data-widget="stat-bills" data-default-size="3">
+    <span class="stat-label-custom" data-title>Tổng hóa đơn</span>
+    <span class="stat-value-custom">{{ stats.total_bills }}</span>
+  </section>
+  <section class="dash-widget stat-card-custom" data-widget="stat-revenue-today" data-default-size="3">
+    <span class="stat-label-custom" data-title>Doanh thu hôm nay</span>
+    <span class="stat-value-custom">{{ (stats.revenue_today)|money }} đ</span>
+  </section>
+  <section class="dash-widget stat-card-custom" data-widget="stat-low-stock" data-default-size="3">
+    <span class="stat-label-custom" data-title>Sắp hết hàng</span>
+    <span class="stat-value-custom" style="color: {{ '#ef4444' if stats.low_stock_count > 0 else '#0f172a' }};">{{ stats.low_stock_count }}</span>
+  </section>
+
+  <section class="dash-widget card dashboard-card" data-widget="revenue-7days" data-default-size="4">
     <div class="card-header">
-      <h2>Doanh thu 7 ngày gần nhất</h2>
+      <h2 data-title>Doanh thu 7 ngày gần nhất</h2>
     </div>
     <div class="card-body">
       <div class="compact-bar-list">
@@ -223,12 +222,11 @@
         {% endfor %}
       </div>
     </div>
-  </div>
+    </section>
 
-  <!-- Column 2: Top Products -->
-  <div class="card dashboard-card">
+  <section class="dash-widget card dashboard-card" data-widget="top-products" data-default-size="4">
     <div class="card-header">
-      <h2>Sản phẩm bán chạy</h2>
+      <h2 data-title>Sản phẩm bán chạy</h2>
     </div>
     <div class="card-body">
       <div style="display: flex; flex-direction: column; gap: 4px;">
@@ -245,12 +243,11 @@
         {% endfor %}
       </div>
     </div>
-  </div>
+    </section>
 
-  <!-- Column 3: Recent Bills -->
-  <div class="card dashboard-card">
+  <section class="dash-widget card dashboard-card" data-widget="recent-bills" data-default-size="4">
     <div class="card-header">
-      <h2>Hóa đơn gần đây</h2>
+      <h2 data-title>Hóa đơn gần đây</h2>
     </div>
     <div class="card-body">
       <div style="display: flex; flex-direction: column; gap: 4px;">
@@ -270,6 +267,7 @@
         {% endfor %}
       </div>
     </div>
-  </div>
+    </section>
 </div>
+<script src="{{ url_for('static', filename='js/dashboard_layout.js') }}"></script>
 {% endblock %}
