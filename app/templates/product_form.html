@@ -15,12 +15,33 @@
         <input class="form-input" type="text" name="category" value="{{ product.category if product else '' }}">
       </div>
       <div>
+        <label class="form-label">Đơn vị tính</label>
+        <input class="form-input" type="text" name="unit" list="unit_options" value="{{ product.unit if product else '' }}" placeholder="VD: thùng, lon, kg...">
+        <datalist id="unit_options">
+          <option value="thùng">
+          <option value="lon">
+          <option value="kg">
+          <option value="lít">
+          <option value="bộ">
+          <option value="hộp">
+          <option value="cái">
+          <option value="cuộn">
+          <option value="m²">
+          <option value="can">
+          <option value="bao">
+          <option value="chai">
+          <option value="túi">
+          <option value="tấm">
+        </datalist>
+      </div>
+      <div>
         <label class="form-label">Đơn giá</label>
-        <input class="form-input" type="number" min="0" name="unit_price" value="{{ product.unit_price if product else '' }}" required>
+        <input class="form-input money-format-input" type="text" inputmode="numeric" data-target="unit_price" value="{{ product.unit_price|int if product and product.unit_price else '' }}" placeholder="Nhập đơn giá" required>
+        <input type="hidden" name="unit_price" value="{{ product.unit_price|int if product and product.unit_price else '' }}">
       </div>
       <div>
         <label class="form-label">Tồn kho</label>
-        <input class="form-input" type="number" min="0" name="stock" value="{{ product.stock if product else '0' }}" required>
+        <input class="form-input" type="number" min="0" name="stock" value="{{ product.stock if product else '10' }}" placeholder="Mặc định: 10">
       </div>
       <div class="form-actions span-2">
         <a class="btn btn-secondary" href="{{ url_for('products.index') }}">Quay lại</a>

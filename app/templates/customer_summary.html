@@ -3,80 +3,355 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="csrf-token" content="{{ session.get('_csrf_token', '') }}">
   <title>Tổng hóa đơn - {{ summary.phone }}</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
+  <style>
+    .invoice-sheet {
+      font-family: 'Times New Roman', Times, serif;
+      color: #111;
+      width: 794px;
+      min-height: 1123px;
+      margin: 0 auto 32px;
+      padding: 50px 48px;
+      background: white;
+    }
+    .invoice-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 16px; }
+    .header-left { text-align: left; }
+    .header-left h1 { font-size: 18px; margin: 0 0 6px; text-transform: uppercase; font-family: 'Times New Roman', Times, serif; color: #111; }
+    .header-left .invoice-line { font-size: 14px; margin-bottom: 4px; }
+    
+    .header-right { text-align: right; }
+    .header-right h2 { font-size: 20px; margin: 0 0 12px; text-transform: uppercase; font-family: 'Times New Roman', Times, serif; color: #111; letter-spacing: 0.5px;}
+    .invoice-meta-box {
+      text-align: right;
+      font-size: 14px;
+    }
+    .invoice-meta-box div { margin-bottom: 6px; }
+
+    .invoice-customer-info {
+      border-top: 2px solid #111;
+      border-bottom: 1px solid #111;
+      padding: 12px 0;
+      margin-bottom: 16px;
+      font-size: 14px;
+      background: #fafafa;
+    }
+    .customer-info-row {
+      display: flex;
+      justify-content: space-between;
+    }
+    .customer-col { flex: 1; padding: 0 8px; }
+    .customer-col:last-child { margin-left: 20px; }
+    .customer-line { margin-bottom: 8px; }
+
+    .dashed-divider {
+      border-top: 1px dashed #ccc;
+      margin: 8px 8px 12px 8px;
+    }
+
+    .text-red { color: #d32f2f; font-weight: bold; }
+
+    .invoice-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-bottom: 8px;
+      font-size: 14px;
+    }
+    .invoice-table th, .invoice-table td {
+      border: none;
+      padding: 8px 6px;
+    }
+    .invoice-table th {
+      border-top: 1px solid #111;
+      border-bottom: 1px solid #111;
+      font-weight: bold;
+      text-align: center;
+      text-transform: uppercase;
+      background: transparent;
+    }
+    .invoice-table tr {
+      border-bottom: 1px solid #eef2f7;
+    }
+    .invoice-table tr:last-child {
+      border-bottom: none;
+    }
+    .invoice-table td:nth-child(1), .invoice-table td:nth-child(2), .invoice-table td:nth-child(3), .invoice-table td:nth-child(4) { text-align: center; }
+    .invoice-table td:nth-child(5), .invoice-table td:nth-child(6), .invoice-table td:nth-child(7) { text-align: right; }
+    
+    .invoice-summary {
+      display: flex;
+      justify-content: flex-end;
+      margin-top: 12px;
+      font-size: 14px;
+    }
+    .invoice-summary-table {
+      display: grid;
+      grid-template-columns: 1fr 140px;
+      gap: 6px 16px;
+    }
+    .invoice-summary-table div { text-align: right; }
+    .invoice-summary-table div:nth-child(odd) { text-align: left; }
+    .invoice-summary-table .total-row {
+      border-top: 1px solid #111;
+      padding-top: 6px;
+      font-weight: bold;
+    }
+    
+    .invoice-read {
+      margin-top: 16px;
+      padding-top: 12px;
+      border-top: 1px dashed #ccc;
+      font-size: 14px;
+      font-style: italic;
+    }
+
+    .invoice-payment {
+      margin-top: 24px;
+      padding: 20px 24px;
+      border: 1px solid #ccc;
+      border-radius: 6px;
+      display: flex !important;
+      flex-direction: column !important;
+      align-items: stretch !important;
+      gap: 12px;
+      font-size: 14px;
+      text-align: left !important;
+    }
+    .payment-main {
+      display: flex !important;
+      justify-content: space-between !important;
+      align-items: center !important;
+      width: 100% !important;
+      flex-direction: row !important;
+    }
+    .payment-info {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      flex: 1;
+      text-align: left !important;
+    }
+    .payment-methods {
+      display: flex;
+      gap: 24px;
+      margin-bottom: 4px;
+      text-align: left !important;
+    }
+    .payment-methods span {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .payment-methods span::before {
+      content: '☐';
+      font-size: 16px;
+    }
+    .payment-account {
+      line-height: 1.6;
+      text-align: left !important;
+    }
+    .qr-placeholder {
+      width: 110px;
+      height: 110px;
+      border: 1px solid #d9e2ec;
+      border-radius: 6px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      font-size: 11px;
+      color: #888;
+      background: #f8fafc;
+      padding: 6px;
+      box-sizing: border-box;
+      margin-left: 20px;
+    }
+    .qr-placeholder.has-image {
+      padding: 4px;
+    }
+    .qr-placeholder.has-image svg,
+    .qr-placeholder.has-image span {
+      display: none !important;
+    }
+    .qr-placeholder.has-image img {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+    }
+    
+    .invoice-signatures {
+      display: flex;
+      justify-content: space-around;
+      margin-top: 32px;
+      text-align: center;
+      font-size: 14px;
+    }
+    .signature-block { display: flex; flex-direction: column; }
+    .signature-title { font-weight: bold; margin-bottom: 4px; text-transform: uppercase; }
+    .signature-sub { font-style: italic; color: #555; margin-bottom: 60px; font-size: 13px; }
+    .signature-name { font-weight: bold; }
+
+    .invoice-footer-text {
+      margin-top: 40px;
+      text-align: center;
+      font-style: italic;
+      font-size: 12px;
+      color: #666;
+    }
+    
+    @media print {
+      @page { size: A4; margin: 10mm; }
+      body.print-page { background: white; }
+      .print-actions { display: none; }
+      .invoice-sheet { margin: 0; padding: 0; box-shadow: none; min-height: auto; width: 100%; }
+    }
+  </style>
 </head>
 <body class="print-page">
-  <div class="print-actions">
-    <a class="btn btn-secondary" href="{{ url_for('bills.index') }}">Quay lại</a>
-    <button class="btn btn-primary" type="button" onclick="window.print()">In tổng hóa đơn</button>
-  </div>
+  {% set back_url = url_for('bills.index') %}
+  {% set print_label = 'In tổng hóa đơn' %}
+  {% include '_print_actions.html' %}
 
   <main class="invoice-sheet">
     <header class="invoice-header">
-      <div>
+      <div class="header-left">
         <h1>CỬA HÀNG SƠN MINH ANH</h1>
-        <div class="invoice-line">Địa chỉ:</div>
-        <div class="invoice-line">Điện thoại:</div>
-        <div class="invoice-line">Thư điện tử:</div>
+        <div class="invoice-line">Địa chỉ: 123 Đường Láng, Đống Đa, Hà Nội</div>
+        <div class="invoice-line">Điện thoại: 0866 229 532 | Email: sonminhanh@gmail.com</div>
       </div>
-      <div class="invoice-title-block">
+      <div class="header-right">
         <h2>TỔNG HÓA ĐƠN THEO KHÁCH HÀNG</h2>
-        <div>Số điện thoại: {{ summary.phone }}</div>
-        <div>Ngày in: {{ now.strftime('%d/%m/%Y') }}</div>
+        <div class="invoice-meta-box">
+          <div>Ngày in: {{ now.strftime('%d/%m/%Y') }}</div>
+        </div>
       </div>
     </header>
 
-    <section class="customer-summary-box">
-      <div><strong>Tên khách hàng:</strong> {{ summary.buyer_names }}</div>
-      <div><strong>Số hóa đơn:</strong> {{ summary.invoice_count }}</div>
-      <div><strong>Lần mua gần nhất:</strong> {{ summary.last_purchase[:16] }}</div>
-      <div><strong>Tổng thanh toán:</strong> {{ '{:,.0f}'.format(summary.total_amount) }} đ</div>
-    </section>
+    <div class="invoice-customer-info">
+      <div class="customer-info-row">
+        <div class="customer-col">
+          <div class="customer-line"><strong>Khách hàng:</strong> {{ summary.buyer_names }}</div>
+          <div class="customer-line"><strong>Địa chỉ:</strong> {{ summary.buyer_addresses or '—' }}</div>
+        </div>
+        <div class="customer-col">
+          <div class="customer-line"><strong>Điện thoại:</strong> {{ summary.phone }}</div>
+          <div class="customer-line"><strong>Số hóa đơn:</strong> {{ summary.invoice_count }}</div>
+        </div>
+      </div>
+      <div class="dashed-divider"></div>
+      <div class="customer-info-row">
+        <div class="customer-col">
+          <div class="customer-line"><strong>Lần mua gần nhất:</strong> {{ summary.last_purchase[:10] }}</div>
+        </div>
+        <div class="customer-col">
+          <div class="customer-line"><strong>Tổng thanh toán:</strong> <span class="text-red">{{ '{:,.0f}'.format(summary.total_amount) }} đ</span></div>
+        </div>
+      </div>
+    </div>
 
-    <table class="invoice-table customer-summary-table">
+    <table class="invoice-table">
       <thead>
         <tr>
-          <th>STT</th>
-          <th>MÃ HÓA ĐƠN</th>
-          <th>NGÀY MUA</th>
+          <th style="width: 50px;">STT</th>
+          <th style="width: 100px;">MÃ HĐ</th>
+          <th style="width: 120px;">NGÀY MUA</th>
           <th>NGƯỜI BÁN</th>
-          <th>TẠM TÍNH</th>
-          <th>CHIẾT KHẤU</th>
-          <th>THANH TOÁN</th>
+          <th style="width: 110px;">TẠM TÍNH</th>
+          <th style="width: 80px;">CK</th>
+          <th style="width: 120px;">THANH TOÁN</th>
         </tr>
       </thead>
       <tbody>
+        {% set bill_count = bills|length %}
         {% for bill in bills %}
         <tr>
           <td>{{ loop.index }}</td>
           <td>{{ bill.code }}</td>
-          <td>{{ bill.sale_date[:16] }}</td>
+          <td>{{ bill.sale_date[:10] }}</td>
           <td>{{ bill.seller_name }}</td>
           <td>{{ '{:,.0f}'.format(bill.subtotal_amount or bill.total_amount) }}</td>
           <td>{{ '{:,.0f}'.format(bill.discount_amount or 0) }}</td>
-          <td>{{ '{:,.0f}'.format(bill.total_amount) }}</td>
+          <td><strong>{{ '{:,.0f}'.format(bill.total_amount) }}</strong></td>
         </tr>
         {% endfor %}
+        {% if bill_count < 8 %}
+        {% for i in range(bill_count + 1, 9) %}
+        <tr>
+          <td>{{ i }}</td>
+          <td></td>
+          <td></td>
+          <td></td>
+          <td></td>
+          <td></td>
+          <td></td>
+        </tr>
+        {% endfor %}
+        {% endif %}
       </tbody>
     </table>
 
     <section class="invoice-summary">
-      <div></div>
       <div class="invoice-summary-table">
-        <div><strong>Tạm tính:</strong></div>
-        <div>{{ '{:,.0f}'.format(summary.subtotal_amount) }}</div>
-        <div><strong>Chiết khấu:</strong></div>
+        <div>Tạm tính:</div>
+        <div>{{ '{:,.0f}'.format(summary.subtotal_amount) }} đ</div>
+        <div>Chiết khấu:</div>
         <div>{{ '{:,.0f}'.format(summary.discount_amount) }}</div>
-        <div><strong>Tổng thanh toán:</strong></div>
-        <div><strong>{{ '{:,.0f}'.format(summary.total_amount) }}</strong></div>
+        <div class="total-row">Tổng thanh toán:</div>
+        <div class="total-row">{{ '{:,.0f}'.format(summary.total_amount) }} đ</div>
       </div>
     </section>
+
+    <div class="invoice-read">
+      <strong>Bằng chữ:</strong> ........................................................................................................................
+    </div>
+
+    <div class="invoice-payment">
+      <div class="payment-main">
+        <div class="payment-info">
+          <div class="payment-methods">
+            <span>Tiền mặt</span>
+            <span>Chuyển khoản</span>
+          </div>
+          <div class="payment-account">
+            <div><strong>Số tài khoản:</strong> 0866 229 532</div>
+            <div>MB Bank — <strong>Chủ TK: Cửa Hàng Sơn Minh Anh</strong></div>
+          </div>
+        </div>
+        <div class="qr-placeholder">
+          <svg width="48" height="48" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M2 2h8v8H2V2zm2 2v4h4V4H4zm10-2h8v8h-8V2zm2 2v4h4V4h-4zM2 14h8v8H2v-8zm2 2v4h4v-4H4zm13-1h2v2h-2v-2zm2 2h2v2h-2v-2zm-2 2h2v2h-2v-2zm-3-4h2v2h-2v-2zm0 4h2v2h-2v-2zm6-4h2v2h-2v-2zm-9 1h2v2h-2v-2zm2 2h2v2h-2v-2z" fill="#333"/>
+          </svg>
+          <span style="margin-top: 4px; font-size: 11px; color: #888;">QR Code</span>
+        </div>
+      </div>
+    </div>
+
+    <section class="invoice-signatures">
+      <div class="signature-block">
+        <div class="signature-title">KHÁCH HÀNG</div>
+        <div class="signature-sub">(Ký, ghi rõ họ tên)</div>
+      </div>
+      <div class="signature-block">
+        <div class="signature-title">NGƯỜI BÁN HÀNG</div>
+        <div class="signature-sub">(Ký, ghi rõ họ tên)</div>
+        <div class="signature-name">Sơn Minh Anh</div>
+      </div>
+    </section>
+
+    <div class="invoice-footer-text">
+      Cảm ơn quý khách đã tin tưởng mua hàng tại Cửa Hàng Sơn Minh Anh — Hẹn gặp lại!
+    </div>
   </main>
 
+  <script src="{{ url_for('static', filename='js/print_options.js') }}"></script>
   {% if request.args.get('autoprint') %}
   <script>
-    window.addEventListener('load', () => setTimeout(() => window.print(), 300));
+    window.addEventListener('load', () => {
+      Promise.resolve(window.MINH_ANH_PRINT_OPTIONS_READY).finally(() => {
+        setTimeout(() => window.print(), 300);
+      });
+    });
   </script>
   {% endif %}
 </body>

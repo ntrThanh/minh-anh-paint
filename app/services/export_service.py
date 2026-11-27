@@ -46,12 +46,12 @@ def export_products_excel():
     wb = openpyxl.Workbook()
     ws = wb.active
     ws.title = 'Sản phẩm'
-    headers = ['Mã SP', 'Tên sản phẩm', 'Loại', 'Đơn giá', 'Tồn kho', 'Ngày tạo']
+    headers = ['Mã SP', 'Tên sản phẩm', 'Loại', 'ĐVT', 'Đơn giá', 'Tồn kho', 'Ngày tạo']
     ws.append(headers)
     style_header(ws, 1, len(headers))
 
-    for row in query_db('SELECT code, name, category, unit_price, stock, created_at FROM products ORDER BY id DESC'):
-        ws.append([row['code'], row['name'], row['category'], row['unit_price'], row['stock'], row['created_at'][:10]])
+    for row in query_db('SELECT code, name, category, unit, unit_price, stock, created_at FROM products ORDER BY id DESC'):
+        ws.append([row['code'], row['name'], row['category'], row['unit'] or '', row['unit_price'], row['stock'], row['created_at'][:10]])
     auto_width(ws)
     return workbook_response(wb, f'san_pham_{datetime.now().strftime("%Y%m%d_%H%M")}.xlsx')
 
@@ -72,14 +72,15 @@ def export_bills_excel(date_from='', date_to=''):
     wb = openpyxl.Workbook()
     ws = wb.active
     ws.title = 'Hóa đơn'
-    headers = ['Mã hóa đơn', 'Người mua', 'SĐT', 'Tạm tính', 'Chiết khấu %', 'Tiền chiết khấu', 'Tổng tiền', 'Người bán', 'Ngày mua']
+    headers = ['Mã hóa đơn', 'Người mua', 'SĐT', 'Địa chỉ', 'Tạm tính', 'Chiết khấu %', 'Tiền chiết khấu', 'Tổng tiền', 'Người bán', 'Ngày mua']
     ws.append(headers)
     style_header(ws, 1, len(headers))
     for bill in bills:
         ws.append([
             bill['code'],
             bill['buyer_name'],
-            bill['buyer_phone'],
+            bill['buyer_phone'] or '',
+            bill.get('buyer_address', '') or '',
             bill['subtotal_amount'] or bill['total_amount'],
             bill['discount_percent'] or 0,
             bill['discount_amount'] or 0,
@@ -90,13 +91,13 @@ def export_bills_excel(date_from='', date_to=''):
     auto_width(ws)
 
     ws2 = wb.create_sheet('Chi tiết hóa đơn')
-    headers2 = ['Mã hóa đơn', 'Mã SP', 'Tên SP', 'Số lượng', 'Đơn giá', 'Thành tiền']
+    headers2 = ['Mã hóa đơn', 'Mã SP', 'Tên SP', 'ĐVT', 'Số lượng', 'Đơn giá', 'Thành tiền']
     ws2.append(headers2)
     style_header(ws2, 1, len(headers2))
     for bill in bills:
         items = query_db('SELECT * FROM bill_items WHERE bill_id=?', [bill['id']])
         for item in items:
-            ws2.append([bill['code'], item['product_code'], item['product_name'], item['quantity'], item['unit_price'], item['subtotal']])
+            ws2.append([bill['code'], item['product_code'], item['product_name'], item.get('product_unit', '') or '', item['quantity'], item['unit_price'], item['subtotal']])
     auto_width(ws2)
     return workbook_response(wb, f'hoa_don_{datetime.now().strftime("%Y%m%d_%H%M")}.xlsx')
 
@@ -111,15 +112,16 @@ def export_bill_detail_excel(bill, items):
     ws['A3'] = f"Ngày mua: {bill['sale_date'][:16]}"
     ws['A4'] = f"Người mua: {bill['buyer_name']}"
     ws['A5'] = f"SĐT: {bill['buyer_phone'] or ''}"
-    ws['A6'] = f"Người bán: {bill['seller_name']}"
+    ws['A6'] = f"Địa chỉ: {bill.get('buyer_address', '') or ''}"
+    ws['A7'] = f"Người bán: {bill['seller_name']}"
     ws.append([])
-    ws.append(['STT', 'Mã SP', 'Tên sản phẩm', 'SL', 'Đơn giá', 'Thành tiền'])
-    style_header(ws, 8, 6)
+    ws.append(['STT', 'Mã SP', 'Tên sản phẩm', 'ĐVT', 'SL', 'Đơn giá', 'Thành tiền'])
+    style_header(ws, 9, 7)
     for idx, item in enumerate(items, start=1):
-        ws.append([idx, item['product_code'], item['product_name'], item['quantity'], item['unit_price'], item['subtotal']])
+        ws.append([idx, item['product_code'], item['product_name'], item.get('product_unit', '') or '', item['quantity'], item['unit_price'], item['subtotal']])
     ws.append([])
-    ws.append(['', '', '', '', 'Tạm tính', bill['subtotal_amount'] or bill['total_amount']])
-    ws.append(['', '', '', '', f"Chiết khấu {bill['discount_percent'] or 0}%", bill['discount_amount'] or 0])
-    ws.append(['', '', '', '', 'Tổng cộng', bill['total_amount']])
+    ws.append(['', '', '', '', '', 'Tạm tính', bill['subtotal_amount'] or bill['total_amount']])
+    ws.append(['', '', '', '', '', f"Chiết khấu {bill['discount_percent'] or 0}%", bill['discount_amount'] or 0])
+    ws.append(['', '', '', '', '', 'Tổng cộng', bill['total_amount']])
     auto_width(ws)
     return workbook_response(wb, f"{bill['code']}.xlsx")

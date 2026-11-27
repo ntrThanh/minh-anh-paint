@@ -3,14 +3,17 @@ from ..database import query_db
 
 
 def next_code(prefix, table, column):
-    row = query_db(f'SELECT {column} FROM {table} ORDER BY id DESC LIMIT 1', one=True)
-    if row and row[0]:
-        try:
-            num = int(str(row[0]).replace(prefix, '')) + 1
-        except ValueError:
-            num = 1
-    else:
-        num = 1
+    """Sinh mã kế tiếp dựa trên số lớn nhất đã dùng (không phụ thuộc dòng cuối)."""
+    row = query_db(
+        f'''
+        SELECT MAX(CAST(SUBSTR({column}, ?) AS INTEGER))
+        FROM {table}
+        WHERE {column} LIKE ?
+        ''',
+        [len(prefix) + 1, f'{prefix}%'],
+        one=True,
+    )
+    num = (row[0] or 0) + 1 if row else 1
     return f'{prefix}{num:04d}'
 
 

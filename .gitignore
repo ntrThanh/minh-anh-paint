@@ -1,0 +1,24 @@
+# Python
+__pycache__/
+*.py[cod]
+venv/
+.venv/
+
+# Dữ liệu chạy thật (không đưa lên GitHub)
+instance/
+data/
+app/backup/
+*.db-wal
+*.db-shm
+.~lock*
+
+# Build PyInstaller
+build/
+dist/
+dist.zip
+*.zip
+
+# Editor / tool
+.agents/
+.codex/
+Desktop (create shortcut)

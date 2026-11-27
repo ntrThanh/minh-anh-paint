@@ -26,8 +26,9 @@ def add():
         validate_csrf_from_form()
         name = sanitize(request.form.get('name'))
         category = sanitize(request.form.get('category'))
+        unit = sanitize(request.form.get('unit')) or ''
         unit_price = request.form.get('unit_price', '0')
-        stock = request.form.get('stock', '0')
+        stock_raw = request.form.get('stock')
 
         if not name:
             flash('Tên sản phẩm không được để trống.', 'error')
@@ -35,15 +36,15 @@ def add():
 
         try:
             unit_price = float(unit_price)
-            stock = int(stock)
+            stock = 10 if (stock_raw is None or str(stock_raw).strip() == '') else int(stock_raw)
         except ValueError:
             flash('Đơn giá hoặc tồn kho không hợp lệ.', 'error')
             return render_template('product_form.html', product=None)
 
         code = next_code('SP', 'products', 'code')
         execute_db(
-            'INSERT INTO products (code, name, category, unit_price, stock) VALUES (?, ?, ?, ?, ?)',
-            [code, name, category, unit_price, stock]
+            'INSERT INTO products (code, name, category, unit, unit_price, stock) VALUES (?, ?, ?, ?, ?, ?)',
+            [code, name, category, unit, unit_price, stock]
         )
         flash(f'Đã thêm sản phẩm {code}.', 'success')
         return redirect(url_for('products.index'))
@@ -62,19 +63,20 @@ def edit(product_id):
         validate_csrf_from_form()
         name = sanitize(request.form.get('name'))
         category = sanitize(request.form.get('category'))
+        unit = sanitize(request.form.get('unit')) or ''
         unit_price = request.form.get('unit_price', '0')
-        stock = request.form.get('stock', '0')
+        stock_raw = request.form.get('stock')
 
         try:
             unit_price = float(unit_price)
-            stock = int(stock)
+            stock = 10 if (stock_raw is None or str(stock_raw).strip() == '') else int(stock_raw)
         except ValueError:
             flash('Đơn giá hoặc tồn kho không hợp lệ.', 'error')
             return render_template('product_form.html', product=product)
 
         execute_db(
-            'UPDATE products SET name=?, category=?, unit_price=?, stock=? WHERE id=?',
-            [name, category, unit_price, stock, product_id]
+            'UPDATE products SET name=?, category=?, unit=?, unit_price=?, stock=? WHERE id=?',
+            [name, category, unit, unit_price, stock, product_id]
         )
         flash('Đã cập nhật sản phẩm.', 'success')
         return redirect(url_for('products.index'))
@@ -94,7 +96,7 @@ def delete(product_id):
 def search_api():
     q = sanitize(request.args.get('q'))
     rows = query_db(
-        'SELECT id, code, name, unit_price, stock FROM products WHERE code LIKE ? OR name LIKE ? ORDER BY name LIMIT 25',
+        'SELECT id, code, name, unit, unit_price, stock FROM products WHERE code LIKE ? OR name LIKE ? ORDER BY name LIMIT 25',
         [f'%{q}%', f'%{q}%']
     )
     return jsonify([dict(r) for r in rows])

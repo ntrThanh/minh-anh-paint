@@ -19,6 +19,10 @@
       <input class="form-input" id="buyer_phone" type="text" placeholder="Nhập số điện thoại">
     </label>
     <label>
+      <span class="form-label">Địa chỉ</span>
+      <input class="form-input" id="buyer_address" type="text" placeholder="Nhập địa chỉ khách hàng">
+    </label>
+    <label>
       <span class="form-label">Người bán</span>
       <input class="form-input" id="seller_name" type="text" value="{{ seller_name }}">
     </label>
@@ -66,9 +70,25 @@
       <div class="bill-summary-total" id="payable_amount">0 đ</div>
     </div>
     <div class="card-body end-row">
-      <button class="btn btn-secondary" type="button" id="cancel_bill_btn" data-cancel-url="{{ url_for('bills.index') }}">Hủy</button>
+      <button class="btn btn-secondary" type="button" id="cancel_bill_btn">Hủy</button>
       <button class="btn btn-primary" type="button" id="save_bill_btn">Lưu hóa đơn</button>
       <button class="btn btn-primary" type="button" id="print_bill_btn">Xuất hóa đơn</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="cancel_bill_modal" hidden>
+  <div class="modal-panel" role="dialog" aria-modal="true" aria-labelledby="cancel_bill_title">
+    <div class="modal-header">
+      <h2 id="cancel_bill_title">Xóa hóa đơn đang nhập?</h2>
+      <button class="modal-close" type="button" id="close_cancel_bill_modal" aria-label="Đóng">×</button>
+    </div>
+    <div class="modal-body">
+      <p class="muted">Bạn có muốn xóa toàn bộ thông tin và sản phẩm trong hóa đơn hiện tại không?</p>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-secondary" type="button" id="keep_bill_btn">Không</button>
+      <button class="btn btn-danger" type="button" id="confirm_clear_bill_btn">Có, xóa hóa đơn</button>
     </div>
   </div>
 </div>

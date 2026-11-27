@@ -1,3 +1,5 @@
+import os
+import secrets
 from flask import Flask, redirect, url_for
 from datetime import datetime
 from .config import Config
@@ -7,8 +9,26 @@ from .routes.products import products_bp
 from .routes.bills import bills_bp
 from .routes.analytics import analytics_bp
 from .routes.backup import backup_bp
+from .routes.update import update_bp
+from .version import __version__
 from .utils.auth import ensure_csrf_token
 from .services.backup_service import start_backup_scheduler, ensure_runtime_directories, copy_seed_database
+
+
+def _load_or_create_secret_key(data_dir):
+    """Giữ SECRET_KEY cố định giữa các lần khởi động (tránh lỗi CSRF sau khi app tự mở lại)."""
+    path = os.path.join(data_dir, 'secret_key')
+    try:
+        with open(path, 'r', encoding='utf-8') as fh:
+            key = fh.read().strip()
+        if key:
+            return key
+    except OSError:
+        pass
+    key = secrets.token_hex(32)
+    with open(path, 'w', encoding='utf-8') as fh:
+        fh.write(key)
+    return key
 
 
 def create_app():
@@ -16,6 +36,8 @@ def create_app():
     app.config.from_object(Config)
 
     ensure_runtime_directories(app)
+    if not os.environ.get('SECRET_KEY'):
+        app.config['SECRET_KEY'] = _load_or_create_secret_key(app.config['DATA_DIR'])
     copy_seed_database(app)
     init_db(app)
 
@@ -27,7 +49,7 @@ def create_app():
 
     @app.context_processor
     def inject_globals():
-        return {'now': datetime.now()}
+        return {'now': datetime.now(), 'app_version': __version__}
 
     @app.route('/')
     def home():
@@ -38,6 +60,7 @@ def create_app():
     app.register_blueprint(bills_bp)
     app.register_blueprint(analytics_bp)
     app.register_blueprint(backup_bp)
+    app.register_blueprint(update_bp)
 
     start_backup_scheduler(app)
     return app

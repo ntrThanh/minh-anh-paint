@@ -27,12 +27,21 @@ def get_dashboard_stats():
         LIMIT 5
     ''')
 
-    daily_revenue = []
-    for i in range(6, -1, -1):
-        day = datetime.now() - timedelta(days=i)
-        label = day.strftime('%d/%m')
-        amount = query_db('SELECT COALESCE(SUM(total_amount),0) AS s FROM bills WHERE DATE(sale_date)=?', [day.strftime('%Y-%m-%d')], one=True)['s']
-        daily_revenue.append({'label': label, 'amount': amount})
+    days = [datetime.now() - timedelta(days=i) for i in range(6, -1, -1)]
+    rows = query_db(
+        '''
+        SELECT DATE(sale_date) AS day, COALESCE(SUM(total_amount),0) AS s
+        FROM bills
+        WHERE sale_date >= ?
+        GROUP BY day
+        ''',
+        [days[0].strftime('%Y-%m-%d')]
+    )
+    revenue_by_day = {row['day']: row['s'] for row in rows}
+    daily_revenue = [
+        {'label': day.strftime('%d/%m'), 'amount': revenue_by_day.get(day.strftime('%Y-%m-%d'), 0)}
+        for day in days
+    ]
 
     return stats, recent_bills, top_products, daily_revenue
 

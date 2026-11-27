@@ -1,3 +1,4 @@
+import json
 from datetime import datetime
 from flask import Blueprint, render_template, request, redirect, url_for, flash, jsonify
 from ..database import query_db, execute_db, get_db
@@ -6,6 +7,95 @@ from ..utils.common import next_code
 from ..services.export_service import export_bills_excel, export_bill_detail_excel
 
 bills_bp = Blueprint('bills', __name__, url_prefix='/bills')
+
+PRINT_OPTIONS_KEY = 'print_options'
+PRINT_OPTION_CHOICES = {
+    'fontSize': {'normal', 'small', 'large', 'xlarge', 'xxlarge'},
+    'margin': {'normal', 'tight', 'wide'},
+    'rowHeight': {'normal', 'compact', 'roomy'},
+    'imagePosition': {'none', 'header', 'payment', 'footer'},
+    'imageSize': {'medium', 'small', 'large'},
+}
+PRINT_OPTION_TOGGLES = {'hidePayment', 'hideSignatures', 'hideFooter'}
+PRINT_OPTION_DEFAULTS = {
+    'fontSize': 'normal',
+    'margin': 'normal',
+    'rowHeight': 'normal',
+    'imagePosition': 'none',
+    'imageSize': 'medium',
+    'imageData': '',
+    'hidePayment': False,
+    'hideSignatures': False,
+    'hideFooter': False,
+    'textData': {},
+}
+MAX_PRINT_IMAGE_LENGTH = 2_000_000
+
+
+def _read_print_options():
+    row = query_db('SELECT value FROM settings WHERE key=?', [PRINT_OPTIONS_KEY], one=True)
+    if not row or not row['value']:
+        return dict(PRINT_OPTION_DEFAULTS)
+    try:
+        stored = json.loads(row['value'])
+    except (TypeError, json.JSONDecodeError):
+        return dict(PRINT_OPTION_DEFAULTS)
+    return {**PRINT_OPTION_DEFAULTS, **stored}
+
+
+def _normalize_print_options(data):
+    current = _read_print_options()
+    normalized = dict(PRINT_OPTION_DEFAULTS)
+
+    for key, choices in PRINT_OPTION_CHOICES.items():
+        value = sanitize(data.get(key)) or current.get(key) or PRINT_OPTION_DEFAULTS[key]
+        normalized[key] = value if value in choices else PRINT_OPTION_DEFAULTS[key]
+
+    for key in PRINT_OPTION_TOGGLES:
+        normalized[key] = bool(data.get(key, current.get(key, False)))
+
+    image_data = data.get('imageData', current.get('imageData', ''))
+    image_data = image_data if isinstance(image_data, str) else ''
+    if image_data and not image_data.startswith('data:image/'):
+        image_data = ''
+    if len(image_data) > MAX_PRINT_IMAGE_LENGTH:
+        raise ValueError('Ảnh QR quá lớn. Vui lòng chọn ảnh nhỏ hơn 1.5MB.')
+    normalized['imageData'] = image_data
+
+    # Preserve and sanitize textData (HTML/text templates)
+    text_data = data.get('textData', current.get('textData', {}))
+    if not isinstance(text_data, dict):
+        text_data = {}
+    normalized['textData'] = {
+        str(k): sanitize(v)
+        for k, v in text_data.items()
+        if v is not None
+    }
+
+    return normalized
+
+
+@bills_bp.route('/print-options', methods=['GET', 'POST'])
+def print_options():
+    if request.method == 'GET':
+        return jsonify(_read_print_options())
+
+    validate_csrf_from_header()
+    data = request.get_json(silent=True) or {}
+    try:
+        options = _normalize_print_options(data)
+    except ValueError as exc:
+        return jsonify({'error': str(exc)}), 400
+
+    execute_db(
+        '''
+        INSERT INTO settings (key, value)
+        VALUES (?, ?)
+        ON CONFLICT(key) DO UPDATE SET value=excluded.value
+        ''',
+        [PRINT_OPTIONS_KEY, json.dumps(options, ensure_ascii=False)]
+    )
+    return jsonify({'success': True, 'options': options})
 
 
 @bills_bp.route('')
@@ -18,8 +108,8 @@ def index():
     where_sql = ' WHERE 1=1'
     args = []
     if search:
-        where_sql += ' AND (code LIKE ? OR buyer_name LIKE ? OR buyer_phone LIKE ?)'
-        args += [f'%{search}%', f'%{search}%', f'%{search}%']
+        where_sql += ' AND (code LIKE ? OR buyer_name LIKE ? OR buyer_phone LIKE ? OR buyer_address LIKE ?)'
+        args += [f'%{search}%', f'%{search}%', f'%{search}%', f'%{search}%']
     if date_from:
         where_sql += ' AND DATE(sale_date) >= ?'
         args.append(date_from)
@@ -48,6 +138,7 @@ def create():
         data = request.get_json(silent=True) or {}
         buyer_name = sanitize(data.get('buyer_name'))
         buyer_phone = sanitize(data.get('buyer_phone'))
+        buyer_address = sanitize(data.get('buyer_address')) or ''
         seller_name = sanitize(data.get('seller_name')) or 'Sơn Minh Anh'
         sale_date = sanitize(data.get('sale_date')) or datetime.now().strftime('%Y-%m-%dT%H:%M')
         items = data.get('items', [])
@@ -78,6 +169,7 @@ def create():
                 'product_id': product_id,
                 'product_code': sanitize(item.get('product_code')),
                 'product_name': sanitize(item.get('product_name')),
+                'product_unit': sanitize(item.get('product_unit')) or '',
                 'quantity': quantity,
                 'unit_price': unit_price,
                 'subtotal': quantity * unit_price,
@@ -91,15 +183,16 @@ def create():
         cur = db.execute(
             '''
             INSERT INTO bills (
-                code, buyer_name, buyer_phone, subtotal_amount, discount_percent,
+                code, buyer_name, buyer_phone, buyer_address, subtotal_amount, discount_percent,
                 discount_amount, total_amount, seller_name, sale_date, created_by
             )
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             ''',
             [
                 bill_code,
                 buyer_name,
                 buyer_phone,
+                buyer_address,
                 subtotal_amount,
                 discount_percent,
                 discount_amount,
@@ -114,14 +207,15 @@ def create():
         for item in normalized_items:
             db.execute(
                 '''
-                INSERT INTO bill_items (bill_id, product_id, product_code, product_name, quantity, unit_price, subtotal)
-                VALUES (?, ?, ?, ?, ?, ?, ?)
+                INSERT INTO bill_items (bill_id, product_id, product_code, product_name, product_unit, quantity, unit_price, subtotal)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
                 ''',
                 [
                     bill_id,
                     item['product_id'],
                     item['product_code'],
                     item['product_name'],
+                    item['product_unit'],
                     item['quantity'],
                     item['unit_price'],
                     item['subtotal'],
@@ -143,6 +237,7 @@ def create():
                     bi.product_id,
                     bi.product_code,
                     bi.product_name,
+                    bi.product_unit,
                     bi.quantity,
                     bi.unit_price,
                     bi.subtotal,
@@ -158,6 +253,7 @@ def create():
                 'source_code': reuse_bill['code'],
                 'buyer_name': reuse_bill['buyer_name'],
                 'buyer_phone': reuse_bill['buyer_phone'] or '',
+                'buyer_address': reuse_bill['buyer_address'] or '',
                 'seller_name': reuse_bill['seller_name'],
                 'discount_percent': reuse_bill['discount_percent'] or 0,
                 'items': [dict(item) for item in reuse_items],
@@ -189,7 +285,7 @@ def print_bill(bill_id):
         flash('Hóa đơn không tồn tại.', 'error')
         return redirect(url_for('bills.index'))
     items = query_db('SELECT * FROM bill_items WHERE bill_id=?', [bill_id])
-    return render_template('print_bill.html', bill=bill, items=items, empty_rows=max(15 - len(items), 0))
+    return render_template('print_bill.html', bill=bill, items=items)
 
 
 @bills_bp.route('/<int:bill_id>/discount', methods=['POST'])
@@ -236,18 +332,49 @@ def _customer_bills_by_phone(phone):
 
 @bills_bp.route('/customer-summary')
 def customer_summary():
+    ids_str = sanitize(request.args.get('ids'))
     phone = sanitize(request.args.get('phone'))
-    bills = _customer_bills_by_phone(phone)
-    if not phone:
-        flash('Vui lòng nhập số điện thoại khách hàng.', 'error')
-        return redirect(url_for('bills.index'))
-    if not bills:
-        flash('Không tìm thấy hóa đơn cho số điện thoại này.', 'error')
-        return redirect(url_for('bills.index'))
+
+    if ids_str:
+        try:
+            ids = [int(x) for x in ids_str.split(',') if x.strip()]
+        except ValueError:
+            flash('Mã hóa đơn không hợp lệ.', 'error')
+            return redirect(url_for('bills.index'))
+
+        if not ids:
+            flash('Vui lòng chọn ít nhất một hóa đơn.', 'error')
+            return redirect(url_for('bills.index'))
+
+        placeholders = ','.join(['?'] * len(ids))
+        bills = query_db(
+            f'''
+            SELECT *
+            FROM bills
+            WHERE id IN ({placeholders})
+            ORDER BY sale_date DESC, id DESC
+            ''',
+            ids
+        )
+        if not bills:
+            flash('Không tìm thấy hóa đơn nào được chọn.', 'error')
+            return redirect(url_for('bills.index'))
+
+        phones = {b['buyer_phone'] for b in bills if b['buyer_phone']}
+        phone = ', '.join(phones) if phones else 'N/A'
+    else:
+        if not phone:
+            flash('Vui lòng nhập số điện thoại khách hàng.', 'error')
+            return redirect(url_for('bills.index'))
+        bills = _customer_bills_by_phone(phone)
+        if not bills:
+            flash('Không tìm thấy hóa đơn cho số điện thoại này.', 'error')
+            return redirect(url_for('bills.index'))
 
     summary = {
         'phone': phone,
         'buyer_names': ', '.join(sorted({bill['buyer_name'] for bill in bills if bill['buyer_name']})),
+        'buyer_addresses': ', '.join(sorted({bill['buyer_address'] for bill in bills if bill['buyer_address']})),
         'invoice_count': len(bills),
         'subtotal_amount': sum(float(bill['subtotal_amount'] or bill['total_amount'] or 0) for bill in bills),
         'discount_amount': sum(float(bill['discount_amount'] or 0) for bill in bills),
@@ -259,14 +386,44 @@ def customer_summary():
 
 @bills_bp.route('/customer-invoices/print')
 def print_customer_invoices():
+    ids_str = sanitize(request.args.get('ids'))
     phone = sanitize(request.args.get('phone'))
-    bills = _customer_bills_by_phone(phone)
-    if not phone:
-        flash('Vui lòng nhập số điện thoại khách hàng.', 'error')
-        return redirect(url_for('bills.index'))
-    if not bills:
-        flash('Không tìm thấy hóa đơn cho số điện thoại này.', 'error')
-        return redirect(url_for('bills.index'))
+
+    if ids_str:
+        try:
+            ids = [int(x) for x in ids_str.split(',') if x.strip()]
+        except ValueError:
+            flash('Mã hóa đơn không hợp lệ.', 'error')
+            return redirect(url_for('bills.index'))
+
+        if not ids:
+            flash('Vui lòng chọn ít nhất một hóa đơn.', 'error')
+            return redirect(url_for('bills.index'))
+
+        placeholders = ','.join(['?'] * len(ids))
+        bills = query_db(
+            f'''
+            SELECT *
+            FROM bills
+            WHERE id IN ({placeholders})
+            ORDER BY sale_date DESC, id DESC
+            ''',
+            ids
+        )
+        if not bills:
+            flash('Không tìm thấy hóa đơn nào được chọn.', 'error')
+            return redirect(url_for('bills.index'))
+
+        phones = {b['buyer_phone'] for b in bills if b['buyer_phone']}
+        phone = ', '.join(phones) if phones else 'N/A'
+    else:
+        if not phone:
+            flash('Vui lòng nhập số điện thoại khách hàng.', 'error')
+            return redirect(url_for('bills.index'))
+        bills = _customer_bills_by_phone(phone)
+        if not bills:
+            flash('Không tìm thấy hóa đơn cho số điện thoại này.', 'error')
+            return redirect(url_for('bills.index'))
 
     invoice_groups = []
     for bill in bills:
@@ -274,15 +431,21 @@ def print_customer_invoices():
         invoice_groups.append({
             'bill': bill,
             'items': items,
-            'empty_rows': max(15 - len(items), 0),
         })
     return render_template('print_customer_invoices.html', phone=phone, invoice_groups=invoice_groups)
+
 
 
 @bills_bp.route('/delete/<int:bill_id>', methods=['POST'])
 def delete(bill_id):
     validate_csrf_from_form()
-    execute_db('DELETE FROM bills WHERE id=?', [bill_id])
+    db = get_db()
+    # Hoàn lại tồn kho cho các sản phẩm trong hóa đơn trước khi xóa
+    items = db.execute('SELECT product_id, quantity FROM bill_items WHERE bill_id=?', [bill_id]).fetchall()
+    for item in items:
+        db.execute('UPDATE products SET stock = stock + ? WHERE id=?', [item['quantity'], item['product_id']])
+    db.execute('DELETE FROM bills WHERE id=?', [bill_id])
+    db.commit()
     flash('Đã xóa hóa đơn.', 'success')
     return redirect(url_for('bills.index'))
 

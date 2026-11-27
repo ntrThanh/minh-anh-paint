@@ -14,17 +14,22 @@ _scheduler_started = False
 
 def ensure_runtime_directories(app):
     if getattr(sys, 'frozen', False):
-        base_dir = os.path.dirname(sys.executable)
-        data_dir = os.path.join(base_dir, 'data')
-        app.config['DATABASE'] = os.path.join(data_dir, 'minhanh.db')
+        # Bản đóng gói: dữ liệu nằm trong thư mục data/ cạnh file .exe.
+        # Bản cập nhật KHÔNG BAO GIỜ được ghi đè thư mục này.
+        app_dir = os.path.dirname(sys.executable)
+        data_dir = os.path.join(app_dir, 'data')
         app.config['BACKUP_DIR'] = os.path.join(data_dir, 'backup')
-        app.config['SEED_DB'] = os.path.join(data_dir, 'minhanh.db')
-        os.makedirs(data_dir, exist_ok=True)
+        app.config['SEED_DB'] = os.path.join(getattr(sys, '_MEIPASS', app_dir), 'seed', 'minhanh.db')
     else:
-        os.makedirs(app.instance_path, exist_ok=True)
-        app.config['DATABASE'] = os.path.join(app.instance_path, 'minhanh.db')
+        app_dir = os.path.abspath(os.path.join(app.root_path, '..'))
+        data_dir = app.instance_path
         app.config['BACKUP_DIR'] = os.path.join(app.root_path, 'backup')
         app.config['SEED_DB'] = os.path.abspath(os.path.join(app.root_path, '..', '..', 'minhanh.db'))
+    os.makedirs(data_dir, exist_ok=True)
+    app.config['APP_DIR'] = app_dir
+    app.config['DATA_DIR'] = data_dir
+    app.config['DATABASE'] = os.path.join(data_dir, 'minhanh.db')
+    app.config['UPDATE_DIR'] = os.path.join(data_dir, 'update')
     os.makedirs(app.config['BACKUP_DIR'], exist_ok=True)
 
 

@@ -27,27 +27,38 @@ python run.py
 
 ## Đóng gói thành app
 
-### Windows
-Chạy trên máy Windows:
+### Windows (build tay)
 ```bat
 build_windows.bat
 ```
-
-File app tạo ra tại:
-```text
-dist\SonMinhAnh.exe
-```
-
-Khi mở `SonMinhAnh.exe`, app sẽ tự chạy ở `http://127.0.0.1:5000` và tự mở trình duyệt. Dữ liệu được lưu cạnh file app trong thư mục `data`.
+Kết quả: `dist\SonMinhAnh\SonMinhAnh.exe`. Khi mở, app chạy ở `http://127.0.0.1:5000` và tự mở trình duyệt.
+Dữ liệu (DB, backup, secret key) nằm ở `dist\SonMinhAnh\data\` — bản build **không** chứa thư mục này nên không bao giờ ghi đè dữ liệu.
 
 ### Linux
-Chạy trên máy Linux:
 ```bash
 chmod +x build_linux.sh
 ./build_linux.sh
 ```
+Kết quả: `dist/SonMinhAnh`.
 
-File app tạo ra tại:
-```text
-dist/SonMinhAnh
-```
+## Phát hành bản cập nhật (Windows)
+
+1. Commit và push code lên `main` như bình thường (khách chưa nhận gì).
+2. Khi muốn phát hành, tạo tag phiên bản và push:
+   ```bash
+   git tag v1.1.0
+   git push origin v1.1.0
+   ```
+3. GitHub Actions (`.github/workflows/release.yml`) tự build trên Windows và tạo Release
+   gồm `SonMinhAnh-win64.zip` + `SonMinhAnh-win64.zip.sha256`.
+4. Trên máy khách: bấm **"Cập nhật phần mềm"** ở cuối thanh menu → **"Cập nhật ngay"**.
+   App sẽ sao lưu dữ liệu (`data/backup/truoc_cap_nhat_*.db` + file Excel), tải bản mới,
+   kiểm tra SHA256, tự tắt, chép đè file chương trình (giữ nguyên `data/`) rồi mở lại.
+   Nhật ký: `data/update/update.log`.
+
+Quy ước khi sửa DB: chỉ **thêm** bảng/cột trong `init_db` (`app/database.py`), không xóa/đổi tên,
+để bản mới tự nâng cấp DB cũ khi khởi động.
+
+### Cài lần đầu / chuyển từ bản cũ chưa có nút cập nhật
+Tải `SonMinhAnh-win64.zip` ở trang Releases, tắt app, giải nén **đè** vào thư mục app cũ
+(giữ nguyên thư mục `data\`). Từ lần sau chỉ cần bấm nút cập nhật.
