@@ -47,6 +47,7 @@ const ROUTES: &[(&str, &str)] = &[
     ("backup.delete", "/backup/delete/{backup_id}"),
     ("backup.import_db", "/backup/import"),
     ("backup.restore", "/backup/restore/{filename}"),
+    ("settings.ui", "/settings/ui"),
     ("update.check", "/update/check"),
     ("update.apply", "/update/apply"),
     ("static", "/static/{filename}"),
@@ -150,6 +151,8 @@ impl Page<'_> {
             today => crate::util::now_local().format("%d/%m/%Y").to_string(),
             now => crate::util::now_input(),
             app_version => &self.state.version,
+            ui_prefs => self.state.ui_prefs(),
+            native_zoom => self.state.window.is_some(),
         };
         let html = tmpl.render(context! { ..ctx, ..base })?;
         Ok(Html(html).into_response())

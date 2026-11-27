@@ -46,7 +46,7 @@ impl Client {
     }
 
     fn with_updater(data_dir: PathBuf, updater: Option<std::sync::Arc<dyn sma_core::UpdateBackend>>) -> Self {
-        let state = sma_core::init(sma_core::Config { data_dir, version: "9.9.9-test".into(), updater }).unwrap();
+        let state = sma_core::init(sma_core::Config { data_dir, version: "9.9.9-test".into(), updater, window: None }).unwrap();
         Client { app: sma_core::router(state.clone()), cookies: Vec::new(), state }
     }
 

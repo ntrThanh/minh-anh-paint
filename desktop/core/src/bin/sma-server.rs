@@ -13,6 +13,7 @@ async fn main() -> anyhow::Result<()> {
         data_dir: data_dir.clone(),
         version: env!("CARGO_PKG_VERSION").to_string(),
         updater: None,
+        window: None,
     })?;
     sma_core::start_backup_scheduler(state.clone());
     let addr = sma_core::serve(state, port).await?;

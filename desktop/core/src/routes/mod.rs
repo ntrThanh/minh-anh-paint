@@ -3,6 +3,7 @@ pub mod backup;
 pub mod bills;
 pub mod dashboard;
 pub mod products;
+pub mod settings;
 pub mod update;
 
 use axum::extract::{DefaultBodyLimit, Path};
@@ -48,6 +49,7 @@ pub fn router() -> Router<AppState> {
             post(backup::import_db).layer(DefaultBodyLimit::max(1024 * 1024 * 1024)),
         )
         .route("/backup/restore/{filename}", post(backup::restore))
+        .route("/settings/ui", get(settings::get_ui).post(settings::save_ui))
         .route("/update/check", get(update::check))
         .route("/update/apply", post(update::apply))
         .fallback(not_found)

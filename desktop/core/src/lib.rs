@@ -21,7 +21,7 @@ use axum::middleware::{self, Next};
 use axum::response::{IntoResponse, Response};
 use axum::Router;
 
-pub use state::{AppState, BoxFut, UpdateBackend, UpdateInfo};
+pub use state::{AppState, BoxFut, UpdateBackend, UpdateInfo, WindowControl};
 
 /// Cổng cố định để localStorage (hóa đơn nháp, tùy chọn in) không bị mất giữa các lần mở app.
 pub const DEFAULT_PORT: u16 = 47391;
@@ -31,6 +31,8 @@ pub struct Config {
     pub data_dir: PathBuf,
     pub version: String,
     pub updater: Option<Arc<dyn UpdateBackend>>,
+    /// Điều khiển cửa sổ (zoom). `None` khi chạy dạng server trên trình duyệt.
+    pub window: Option<Arc<dyn WindowControl>>,
 }
 
 /// Mở/khởi tạo dữ liệu. Lỗi ở đây (vd: DB hỏng, DB của bản mới hơn) cần báo cho người dùng.
@@ -40,6 +42,7 @@ pub fn init(cfg: Config) -> anyhow::Result<AppState> {
         .with_context(|| format!("Không tạo được thư mục dữ liệu {}", backup_dir.display()))?;
     let db_path = cfg.data_dir.join("minhanh.db");
     let conn = db::open(&db_path)?;
+    let ui_prefs = services::prefs::read(&conn);
 
     Ok(Arc::new(state::Inner {
         db: Mutex::new(conn),
@@ -52,6 +55,8 @@ pub fn init(cfg: Config) -> anyhow::Result<AppState> {
         updater: cfg.updater,
         version: cfg.version,
         update_error: Mutex::new(None),
+        window: cfg.window,
+        ui_prefs: Mutex::new(ui_prefs),
     }))
 }
 
@@ -105,6 +110,11 @@ pub async fn serve(state: AppState, preferred_port: u16) -> anyhow::Result<Socke
         }
     });
     Ok(addr)
+}
+
+/// Mức zoom đã lưu (vỏ Tauri áp dụng khi mở cửa sổ).
+pub fn saved_zoom(state: &AppState) -> f64 {
+    services::prefs::zoom_of(&state.ui_prefs())
 }
 
 /// Sao lưu tự động mỗi 3 ngày (kiểm tra lúc khởi động và mỗi giờ).
