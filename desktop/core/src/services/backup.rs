@@ -89,6 +89,7 @@ pub fn restore_from_file(st: &AppState, src: &Path, label: &str) -> anyhow::Resu
         db::restore_from(&mut conn, &st.paths.backup_dir.join(&saved))?;
         bail!("Dữ liệu sau khi khôi phục bị lỗi, đã quay lại dữ liệu cũ");
     }
+    st.set_ui_prefs(crate::services::prefs::read(&conn));
     // Dọn bản cũ SAU khi khôi phục (tránh xóa mất chính file nguồn)
     prune_db_backups(st);
     Ok(saved)
