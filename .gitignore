@@ -22,3 +22,8 @@ dist.zip
 .agents/
 .codex/
 Desktop (create shortcut)
+
+# Rust / Tauri
+desktop/target/
+desktop/src-tauri/gen/
+desktop/core/data/

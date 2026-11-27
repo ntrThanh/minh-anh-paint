@@ -1,0 +1,22 @@
+[workspace]
+resolver = "2"
+members = ["core", "src-tauri"]
+
+[workspace.package]
+edition = "2021"
+version = "2.0.0"
+
+# Build debug nhanh và nhẹ ổ đĩa (không sinh debug info)
+[profile.dev]
+debug = 0
+
+[profile.dev.package."*"]
+opt-level = 1
+
+# Bản phát hành: nhỏ gọn, ít RAM
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+strip = true
+panic = "abort"

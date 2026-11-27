@@ -1,0 +1,54 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "SonMinhAnh",
+  "mainBinaryName": "SonMinhAnh",
+  "version": "2.0.0",
+  "identifier": "vn.sonminhanh.quanlyban",
+  "build": {
+    "frontendDist": "../ui"
+  },
+  "app": {
+    "windows": [],
+    "security": {
+      "csp": null
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": [
+      "nsis",
+      "appimage",
+      "deb"
+    ],
+    "createUpdaterArtifacts": true,
+    "publisher": "Sơn Minh Anh",
+    "shortDescription": "Quản lý bán sơn",
+    "category": "Business",
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.ico",
+      "icons/icon.png"
+    ],
+    "windows": {
+      "webviewInstallMode": {
+        "type": "downloadBootstrapper"
+      },
+      "nsis": {
+        "installMode": "currentUser"
+      }
+    }
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDYxNjY4NDg3M0U1NTFCMzcKUldRM0cxVStoNFJtWVlkeGR2bGdCdE95Y2Y1RVhVK2VuZmdFOWhnelljRGNyNXJJTTRGbDg5N3oK",
+      "endpoints": [
+        "https://github.com/ntrThanh/minh-anh-paint/releases/latest/download/latest.json"
+      ],
+      "windows": {
+        "installMode": "passive"
+      }
+    }
+  }
+}

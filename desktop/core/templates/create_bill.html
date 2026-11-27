@@ -1,0 +1,101 @@
+{% extends 'base.html' %}
+{% block page_title %}Tạo hóa đơn mới{% endblock %}
+{% block content %}
+{% if reuse_bill_data %}
+<div class="alert success">Đang dùng lại mẫu hóa đơn {{ reuse_bill_data.source_code }}. Kiểm tra thông tin rồi lưu thành hóa đơn mới.</div>
+{% endif %}
+<div class="card bill-entry-card">
+  <div class="card-header">
+    <h2>Thông tin hóa đơn</h2>
+    <div id="bill_total_top" class="summary-chip">Tổng: 0 đ</div>
+  </div>
+  <div class="card-body bill-info-grid">
+    <label>
+      <span class="form-label">Tên khách hàng</span>
+      <input class="form-input" id="buyer_name" type="text" placeholder="Nhập tên khách hàng">
+    </label>
+    <label>
+      <span class="form-label">Số điện thoại</span>
+      <input class="form-input" id="buyer_phone" type="text" placeholder="Nhập số điện thoại">
+    </label>
+    <label>
+      <span class="form-label">Địa chỉ</span>
+      <input class="form-input" id="buyer_address" type="text" placeholder="Nhập địa chỉ khách hàng">
+    </label>
+    <label>
+      <span class="form-label">Người bán</span>
+      <input class="form-input" id="seller_name" type="text" value="{{ seller_name }}">
+    </label>
+    <label>
+      <span class="form-label">Ngày bán</span>
+      <input class="form-input" id="sale_date" type="datetime-local">
+    </label>
+    <label>
+      <span class="form-label">Chiết khấu (%)</span>
+      <input class="form-input" id="discount_percent" type="number" min="0" max="100" step="0.1" value="0">
+    </label>
+  </div>
+</div>
+
+<div class="bill-workspace mt-20">
+  <div class="card product-picker">
+    <div class="card-header">
+      <h2>Chọn sản phẩm</h2>
+      <input class="form-input product-search-input" id="product_search" type="text" placeholder="Tìm theo mã hoặc tên sản phẩm">
+    </div>
+    <div class="product-grid" id="search_result">
+      <div class="product-grid-empty">Nhập tên/mã sản phẩm hoặc bấm vào ô tìm kiếm để chọn.</div>
+    </div>
+  </div>
+
+  <div class="card bill-lines-card">
+    <div class="card-header">
+      <h2>Danh sách sản phẩm trong hóa đơn</h2>
+      <div id="bill_total" class="summary-chip">Tổng: 0 đ</div>
+    </div>
+    <div class="table-wrap">
+      <table class="bill-lines-table">
+        <thead>
+          <tr><th>STT</th><th>Mã SP</th><th>Tên sản phẩm</th><th>Số lượng</th><th>Đơn giá</th><th>Thành tiền</th><th></th></tr>
+        </thead>
+        <tbody id="bill_items"></tbody>
+      </table>
+    </div>
+    <div class="bill-summary-panel">
+      <div>Tạm tính</div>
+      <div id="subtotal_amount">0 đ</div>
+      <div>Chiết khấu</div>
+      <div id="discount_amount">0 đ</div>
+      <div class="bill-summary-total">Thanh toán</div>
+      <div class="bill-summary-total" id="payable_amount">0 đ</div>
+    </div>
+    <div class="card-body end-row">
+      <button class="btn btn-secondary" type="button" id="cancel_bill_btn">Hủy</button>
+      <button class="btn btn-primary" type="button" id="save_bill_btn">Lưu hóa đơn</button>
+      <button class="btn btn-primary" type="button" id="print_bill_btn">Xuất hóa đơn</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="cancel_bill_modal" hidden>
+  <div class="modal-panel" role="dialog" aria-modal="true" aria-labelledby="cancel_bill_title">
+    <div class="modal-header">
+      <h2 id="cancel_bill_title">Xóa hóa đơn đang nhập?</h2>
+      <button class="modal-close" type="button" id="close_cancel_bill_modal" aria-label="Đóng">×</button>
+    </div>
+    <div class="modal-body">
+      <p class="muted">Bạn có muốn xóa toàn bộ thông tin và sản phẩm trong hóa đơn hiện tại không?</p>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-secondary" type="button" id="keep_bill_btn">Không</button>
+      <button class="btn btn-danger" type="button" id="confirm_clear_bill_btn">Có, xóa hóa đơn</button>
+    </div>
+  </div>
+</div>
+{% endblock %}
+{% block extra_js %}
+<script>
+  window.REUSE_BILL_DATA = {{ reuse_bill_data|tojson if reuse_bill_data else 'null' }};
+</script>
+<script src="{{ url_for('static', filename='js/create_bill.js') }}"></script>
+{% endblock %}

@@ -1,0 +1,53 @@
+{% extends 'base.html' %}
+{% block page_title %}{{ 'Cập nhật sản phẩm' if product else 'Thêm sản phẩm' }}{% endblock %}
+{% block content %}
+<div class="card form-card">
+  <div class="card-header"><h2>{{ 'Cập nhật sản phẩm' if product else 'Thêm sản phẩm mới' }}</h2></div>
+  <div class="card-body">
+    <form method="post" class="form-grid two-cols">
+      <input type="hidden" name="csrf_token" value="{{ session.get('_csrf_token', '') }}">
+      <div>
+        <label class="form-label">Tên sản phẩm</label>
+        <input class="form-input" type="text" name="name" value="{{ product.name if product else '' }}" required>
+      </div>
+      <div>
+        <label class="form-label">Loại sản phẩm</label>
+        <input class="form-input" type="text" name="category" value="{{ product.category if product else '' }}">
+      </div>
+      <div>
+        <label class="form-label">Đơn vị tính</label>
+        <input class="form-input" type="text" name="unit" list="unit_options" value="{{ product.unit if product else '' }}" placeholder="VD: thùng, lon, kg...">
+        <datalist id="unit_options">
+          <option value="thùng">
+          <option value="lon">
+          <option value="kg">
+          <option value="lít">
+          <option value="bộ">
+          <option value="hộp">
+          <option value="cái">
+          <option value="cuộn">
+          <option value="m²">
+          <option value="can">
+          <option value="bao">
+          <option value="chai">
+          <option value="túi">
+          <option value="tấm">
+        </datalist>
+      </div>
+      <div>
+        <label class="form-label">Đơn giá</label>
+        <input class="form-input money-format-input" type="text" inputmode="numeric" data-target="unit_price" value="{{ product.unit_price|int if product and product.unit_price else '' }}" placeholder="Nhập đơn giá" required>
+        <input type="hidden" name="unit_price" value="{{ product.unit_price|int if product and product.unit_price else '' }}">
+      </div>
+      <div>
+        <label class="form-label">Tồn kho</label>
+        <input class="form-input" type="number" min="0" name="stock" value="{{ product.stock if product else '10' }}" placeholder="Mặc định: 10">
+      </div>
+      <div class="form-actions span-2">
+        <a class="btn btn-secondary" href="{{ url_for('products.index') }}">Quay lại</a>
+        <button class="btn btn-primary" type="submit" data-busy-label="Đang lưu...">Lưu dữ liệu</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}

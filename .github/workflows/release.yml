@@ -1,8 +1,9 @@
-# Phát hành bản Windows khi push tag dạng v1.2.3
-#   git tag v1.2.3
-#   git push origin v1.2.3
-# App trên máy khách sẽ thấy bản mới qua nút "Cập nhật phần mềm".
-name: Release Windows
+# Phát hành bản mới khi push tag dạng v2.1.0
+#   git tag v2.1.0
+#   git push origin v2.1.0
+# -> chạy test -> tạo release nháp -> build Windows rồi Linux (ký số, gộp latest.json) -> kiểm tra -> công khai
+# App trên máy khách thấy bản mới qua nút "Cập nhật phần mềm".
+name: Release
 
 on:
   push:
@@ -12,44 +13,115 @@ permissions:
   contents: write
 
 jobs:
-  build-windows:
-    runs-on: windows-latest
+  test:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: './desktop -> target'
+      - name: Kiểm thử lõi ứng dụng
+        working-directory: desktop
+        run: cargo test -p sma-core
+
+  # 1. Tạo Release dạng NHÁP: khách chưa thấy gì cho tới khi build xong mọi nền tảng
+  create-release:
+    needs: test
+    runs-on: ubuntu-22.04
+    outputs:
+      release_id: ${{ steps.create.outputs.release_id }}
+    steps:
+      - name: Tạo release nháp
+        id: create
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --draft \
+            --title "Sơn Minh Anh $TAG" \
+            --notes $'Cập nhật: mở app, bấm "Cập nhật phần mềm" -> "Cập nhật ngay".\nCài mới: Windows tải file *_x64-setup.exe, Linux tải file *.AppImage.'
+          ID=$(gh api "repos/$GITHUB_REPOSITORY/releases" --jq ".[] | select(.tag_name == \"$TAG\") | .id" | head -n1)
+          test -n "$ID"
+          echo "release_id=$ID" >> "$GITHUB_OUTPUT"
+
+  # 2. Build lần lượt từng nền tảng (max-parallel: 1) để latest.json được GỘP, không bị ghi đè
+  build:
+    needs: create-release
+    strategy:
+      fail-fast: true
+      max-parallel: 1
+      matrix:
+        platform: [windows-latest, ubuntu-22.04]
+    runs-on: ${{ matrix.platform }}
     steps:
       - uses: actions/checkout@v4
 
-      - uses: actions/setup-python@v5
+      - name: Thư viện hệ thống (Linux)
+        if: matrix.platform == 'ubuntu-22.04'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf libssl-dev
+
+      - uses: actions/setup-node@v4
         with:
-          python-version: '3.12'
-          cache: pip
+          node-version: lts/*
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: './desktop -> target'
+
+      - name: Kiểm tra khóa ký số
+        shell: bash
+        env:
+          KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+        run: |
+          if [ -z "$KEY" ]; then
+            echo "::error::Chưa có secret TAURI_SIGNING_PRIVATE_KEY. Xem README mục 'Thiết lập một lần'."; exit 1
+          fi
+          if grep -q "THAY_BANG_PUBLIC_KEY" desktop/src-tauri/tauri.conf.json; then
+            echo "::error::Chưa điền pubkey vào desktop/src-tauri/tauri.conf.json"; exit 1
+          fi
 
       - name: Ghi phiên bản từ tag
-        shell: pwsh
+        shell: bash
         run: |
-          $version = "${{ github.ref_name }}".TrimStart('v')
-          Set-Content -Path app/version.py -Encoding utf8 -Value "__version__ = `"$version`""
-          Get-Content app/version.py
+          VERSION="${GITHUB_REF_NAME#v}"
+          node -e "const fs=require('fs');const f='desktop/src-tauri/tauri.conf.json';const c=JSON.parse(fs.readFileSync(f,'utf8'));c.version=process.argv[1];fs.writeFileSync(f,JSON.stringify(c,null,2))" "$VERSION"
+          sed -i.bak "s/^version = \".*\"/version = \"$VERSION\"/" desktop/Cargo.toml && rm desktop/Cargo.toml.bak
+          grep '"version"' desktop/src-tauri/tauri.conf.json
 
-      - name: Cài thư viện
-        run: |
-          python -m pip install --upgrade pip
-          pip install -r requirements.txt pyinstaller
-
-      - name: Build bằng PyInstaller
-        run: pyinstaller --noconfirm SonMinhAnh.spec
-
-      - name: Đóng gói zip + SHA256
-        shell: pwsh
-        run: |
-          if (Test-Path dist/SonMinhAnh/data) { throw "Gói build không được chứa thư mục data/" }
-          Compress-Archive -Path dist/SonMinhAnh/* -DestinationPath SonMinhAnh-win64.zip
-          $hash = (Get-FileHash SonMinhAnh-win64.zip -Algorithm SHA256).Hash.ToLower()
-          Set-Content -Path SonMinhAnh-win64.zip.sha256 -Encoding ascii -Value "$hash  SonMinhAnh-win64.zip"
-          Get-Content SonMinhAnh-win64.zip.sha256
-
-      - name: Tạo GitHub Release
-        uses: softprops/action-gh-release@v2
+      - name: Build + ký + tải lên release nháp
+        uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         with:
-          files: |
-            SonMinhAnh-win64.zip
-            SonMinhAnh-win64.zip.sha256
-          generate_release_notes: true
+          projectPath: desktop
+          tauriScript: npx --yes @tauri-apps/cli@^2
+          releaseId: ${{ needs.create-release.outputs.release_id }}
+          includeUpdaterJson: true
+
+  # 3. Kiểm tra latest.json đủ cả 2 nền tảng rồi mới công khai release
+  publish:
+    needs: [create-release, build]
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Kiểm tra latest.json và công khai
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_ID: ${{ needs.create-release.outputs.release_id }}
+        run: |
+          ASSET_ID=$(gh api "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID/assets" --jq '.[] | select(.name == "latest.json") | .id')
+          test -n "$ASSET_ID" || { echo "::error::Release thiếu latest.json"; exit 1; }
+          gh api -H "Accept: application/octet-stream" "repos/$GITHUB_REPOSITORY/releases/assets/$ASSET_ID" > latest.json
+          cat latest.json
+          for p in windows-x86_64 linux-x86_64; do
+            jq -e --arg p "$p" '.platforms | keys | any(startswith($p))' latest.json > /dev/null \
+              || { echo "::error::latest.json thiếu nền tảng $p"; exit 1; }
+          done
+          gh api -X PATCH "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID" -F draft=false -f make_latest=true > /dev/null
+          echo "Đã công khai release ${GITHUB_REF_NAME}"

@@ -1,0 +1,89 @@
+{% extends 'base.html' %}
+{% block page_title %}Sao lưu dữ liệu{% endblock %}
+{% block content %}
+<div class="toolbar card p-16 mb-16">
+  <div class="notice">Hệ thống sẽ tự sao lưu dữ liệu ra tệp bảng tính mỗi 3 ngày và lưu trực tiếp trong thư mục sao lưu của ứng dụng.</div>
+  <form method="post" action="{{ url_for('backup.run') }}">
+    <input type="hidden" name="csrf_token" value="{{ session.get('_csrf_token', '') }}">
+    <button class="btn btn-primary" type="submit" data-busy-label="Đang sao lưu...">Sao lưu ngay</button>
+  </form>
+</div>
+
+<div class="card">
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Tên tệp</th><th>Ngày tạo</th><th>Kích thước</th><th>Loại</th><th>Thao tác</th></tr></thead>
+      <tbody>
+        {% for file in files %}
+        <tr>
+          <td>{{ file.filename }}</td>
+          <td>{{ file.created_at[:16] }}</td>
+          <td>{{ (file.file_size / 1024)|money }} KB</td>
+          <td><span class="badge {% if file.is_manual %}warning{% else %}success{% endif %}">{{ 'Thủ công' if file.is_manual else 'Tự động' }}</span></td>
+          <td>
+            <div class="action-row">
+              <a class="btn btn-sm btn-secondary" href="{{ url_for('backup.download', filename=file.filename) }}">Tải xuống</a>
+              <form method="post" action="{{ url_for('backup.delete', backup_id=file.id) }}" data-confirm="Xóa bản sao lưu này?&#10;Cả file bảng tính (.xlsx) và file dữ liệu đầy đủ (.db) đi kèm sẽ bị xóa." data-danger>
+                <input type="hidden" name="csrf_token" value="{{ session.get('_csrf_token', '') }}">
+                <button class="btn btn-sm btn-danger" type="submit">Xóa</button>
+              </form>
+            </div>
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="5" class="center muted">Chưa có tệp sao lưu nào.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="card p-16 mb-16" style="margin-top:16px">
+  <h3 style="margin-top:0">Khôi phục dữ liệu</h3>
+  <div class="notice">
+    Bản sao lưu đầy đủ (.db) được tạo mỗi lần sao lưu và <strong>tự động trước mỗi lần cập nhật / khôi phục</strong>.
+    Khi khôi phục, dữ liệu hiện tại cũng được sao lưu lại trước nên luôn có thể quay lại.
+    Thư mục dữ liệu: <code>{{ data_dir }}</code>
+  </div>
+</div>
+
+<div class="card">
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Bản sao lưu đầy đủ (.db)</th><th>Thời gian</th><th>Kích thước</th><th>Thao tác</th></tr></thead>
+      <tbody>
+        {% for file in db_files %}
+        <tr>
+          <td>{{ file.filename }}</td>
+          <td>{{ file.modified }}</td>
+          <td>{{ (file.file_size / 1024)|money }} KB</td>
+          <td>
+            <div class="action-row">
+              <a class="btn btn-sm btn-secondary" href="{{ url_for('backup.download', filename=file.filename) }}">Tải xuống</a>
+              <form method="post" action="{{ url_for('backup.restore', filename=file.filename) }}" data-confirm="Khôi phục dữ liệu về bản {{ file.filename }}?&#10;Dữ liệu hiện tại sẽ được sao lưu trước." data-danger>
+                <input type="hidden" name="csrf_token" value="{{ session.get('_csrf_token', '') }}">
+                <button class="btn btn-sm btn-primary" type="submit">Khôi phục</button>
+              </form>
+            </div>
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="4" class="center muted">Chưa có bản sao lưu .db nào. Bấm "Sao lưu ngay" để tạo.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="card p-16" style="margin-top:16px">
+  <h3 style="margin-top:0">Nhập dữ liệu từ bản cũ</h3>
+  <div class="notice">Chọn file <code>minhanh.db</code> của phiên bản cũ (thường ở thư mục <code>SonMinhAnh\data\</code>). Dữ liệu hiện tại sẽ được sao lưu trước khi nhập.</div>
+  <form method="post" action="{{ url_for('backup.import_db') }}" enctype="multipart/form-data"
+        data-confirm="Thay toàn bộ dữ liệu hiện tại bằng file đã chọn?&#10;Dữ liệu hiện tại sẽ được sao lưu trước." data-danger
+        style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:12px">
+    <input type="hidden" name="csrf_token" value="{{ session.get('_csrf_token', '') }}">
+    <input class="form-input" type="file" name="db_file" accept=".db,.sqlite,.sqlite3" required style="max-width:360px">
+    <button class="btn btn-primary" type="submit" data-busy-label="Đang nhập dữ liệu...">Nhập dữ liệu</button>
+  </form>
+</div>
+{% endblock %}

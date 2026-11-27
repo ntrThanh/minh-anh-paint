@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "Giao diện chạy qua HTTP nội bộ, không cần quyền gọi API Tauri từ JavaScript.",
+  "windows": ["main"],
+  "permissions": ["core:default"]
+}
