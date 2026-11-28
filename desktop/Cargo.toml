@@ -4,7 +4,7 @@ members = ["core", "src-tauri"]
 
 [workspace.package]
 edition = "2021"
-version = "2.0.0"
+version = "2.0.1"
 
 # Build debug nhanh và nhẹ ổ đĩa (không sinh debug info)
 [profile.dev]

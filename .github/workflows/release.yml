@@ -41,7 +41,14 @@ jobs:
           gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --draft \
             --title "Sơn Minh Anh $TAG" \
             --notes $'Cập nhật: mở app, bấm "Cập nhật phần mềm" -> "Cập nhật ngay".\nCài mới: Windows tải file *_x64-setup.exe, Linux tải file *.AppImage.'
-          ID=$(gh api "repos/$GITHUB_REPOSITORY/releases" --jq ".[] | select(.tag_name == \"$TAG\") | .id" | head -n1)
+          # Release nháp có thể chưa xuất hiện ngay trong danh sách sau khi tạo.
+          # Đọc trực tiếp theo tag và thử lại để không bỏ qua toàn bộ job build.
+          ID=""
+          for attempt in {1..10}; do
+            ID=$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$TAG" --jq '.id' 2>/dev/null || true)
+            if [ -n "$ID" ]; then break; fi
+            sleep 2
+          done
           test -n "$ID"
           echo "release_id=$ID" >> "$GITHUB_OUTPUT"
 
