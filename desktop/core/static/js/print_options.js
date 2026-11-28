@@ -12,6 +12,7 @@
     hidePayment: false,
     hideSignatures: false,
     hideFooter: false,
+    colWidths: {},
   };
 
   const readOptions = () => {
@@ -335,6 +336,31 @@
         }
       }
     }
+    updateAmountWords(sheet);
+  }
+
+  // "Bằng chữ": đọc tổng thanh toán thành chữ tiếng Việt (dùng hàm của money_input.js)
+  function updateAmountWords(sheet) {
+    const read = sheet?.querySelector('.invoice-read');
+    // Đang gõ sửa tay dòng này thì không ghi đè (tránh nhảy con trỏ)
+    if (!read || read.contains(document.activeElement)) return;
+    if (typeof MoneyInput === 'undefined') return;
+    const totals = sheet.querySelectorAll('.invoice-summary-table .total-row');
+    const valueEl = totals[totals.length - 1];
+    if (!valueEl) return;
+    const total = parseMoney(valueEl.textContent);
+
+    let words = read.querySelector('.amount-words');
+    if (!words) {
+      // Thay dòng chấm chấm, giữ nguyên nhãn "Bằng chữ:" (là phần của mẫu)
+      const label = read.querySelector('strong');
+      read.textContent = '';
+      if (label) read.append(label, ' ');
+      words = document.createElement('span');
+      words.className = 'amount-words';
+      read.append(words);
+    }
+    words.textContent = total > 0 ? `${MoneyInput.numberToVietnamese(total)} đồng.` : '';
   }
 
   function setupEditableElements() {
@@ -517,11 +543,105 @@
     document.querySelectorAll(`.tpl-field[data-tpl-key="${CSS.escape(key)}"]`).forEach((other) => {
       if (other !== field) other.innerHTML = field.innerHTML;
     });
-    if (!templateDirty) {
-      setTemplateDirty(true);
-      window.UI?.toast('Bạn đang sửa mẫu hóa đơn. Nhớ bấm "Lưu mẫu" (Ctrl+S) để lần sau vẫn giữ nguyên.', 'info', { duration: 4200 });
-    }
+    noteTemplateEdit();
   });
+
+  function noteTemplateEdit() {
+    if (templateDirty) return;
+    setTemplateDirty(true);
+    window.UI?.toast('Bạn đang sửa mẫu hóa đơn. Nhớ bấm "Lưu mẫu" (Ctrl+S) để lần sau vẫn giữ nguyên.', 'info', { duration: 4200 });
+  }
+
+  // ---------------------------------------------------------------
+  // Kéo đổi độ rộng cột giống Excel: rê chuột vào đường kẻ giữa 2 tiêu đề cột rồi kéo.
+  // Độ rộng lưu theo % bề rộng bảng (bảng luôn vừa khổ A4): cột này rộng ra thì cột bên phải hẹp lại.
+  // Là một phần của MẪU -> lưu khi bấm "Lưu mẫu".
+  // ---------------------------------------------------------------
+  const RESIZE_ZONE = 5; // px hai bên đường kẻ cột
+  const MIN_COL_PX = 24;
+
+  const headerCells = (table) => Array.from(table.querySelectorAll('thead tr:first-child th'));
+
+  function setColWidths(widths) {
+    document.querySelectorAll('.invoice-table').forEach((table) => {
+      const ths = headerCells(table);
+      if (ths.length !== widths.length) return;
+      ths.forEach((th, i) => { th.style.width = `${widths[i]}%`; });
+    });
+  }
+
+  function applyColWidths() {
+    const widths = (options.colWidths || {})[pageKind];
+    if (Array.isArray(widths)) setColWidths(widths);
+  }
+
+  // Trả về chỉ số cột nằm bên trái đường kẻ dưới con trỏ, -1 nếu không ở gần đường kẻ nào
+  function boundaryAt(table, clientX) {
+    const ths = headerCells(table);
+    for (let i = 0; i < ths.length - 1; i++) {
+      if (Math.abs(clientX - ths[i].getBoundingClientRect().right) <= RESIZE_ZONE) return i;
+    }
+    return -1;
+  }
+
+  function setupColumnResize() {
+    document.querySelectorAll('.invoice-table').forEach((table) => {
+      const thead = table.tHead;
+      if (!thead) return;
+
+      thead.addEventListener('pointermove', (e) => {
+        if (table.classList.contains('is-col-resizing')) return;
+        table.classList.toggle('col-resize-hover', boundaryAt(table, e.clientX) >= 0);
+      });
+      thead.addEventListener('pointerleave', () => table.classList.remove('col-resize-hover'));
+      // Không cho con trỏ gõ chữ nhảy vào ô tiêu đề khi bấm vào đường kẻ
+      thead.addEventListener('mousedown', (e) => {
+        if (boundaryAt(table, e.clientX) >= 0) e.preventDefault();
+      });
+
+      thead.addEventListener('pointerdown', (e) => {
+        if (e.button !== 0) return;
+        const idx = boundaryAt(table, e.clientX);
+        if (idx < 0) return;
+        e.preventDefault();
+
+        const ths = headerCells(table);
+        const tableWidth = table.getBoundingClientRect().width;
+        const startPx = ths.map((th) => th.getBoundingClientRect().width);
+        const pairPx = startPx[idx] + startPx[idx + 1];
+        const toPct = (px) => Math.round((px / tableWidth) * 10000) / 100;
+        const widths = startPx.map(toPct);
+        const pairPct = widths[idx] + widths[idx + 1];
+        const startX = e.clientX;
+
+        table.classList.add('is-col-resizing');
+        document.body.classList.add('col-resizing');
+        thead.setPointerCapture?.(e.pointerId);
+
+        const onMove = (ev) => {
+          const leftPx = Math.min(Math.max(startPx[idx] + ev.clientX - startX, MIN_COL_PX), pairPx - MIN_COL_PX);
+          widths[idx] = toPct(leftPx);
+          widths[idx + 1] = Math.round((pairPct - widths[idx]) * 100) / 100;
+          setColWidths(widths);
+        };
+        const onUp = (ev) => {
+          thead.removeEventListener('pointermove', onMove);
+          thead.removeEventListener('pointerup', onUp);
+          thead.removeEventListener('pointercancel', onUp);
+          thead.releasePointerCapture?.(ev.pointerId);
+          table.classList.remove('is-col-resizing', 'col-resize-hover');
+          document.body.classList.remove('col-resizing');
+          if (ev.clientX === startX) return; // chỉ bấm, không kéo
+          options.colWidths = { ...(options.colWidths || {}), [pageKind]: widths.slice() };
+          saveOptions(options);
+          noteTemplateEdit();
+        };
+        thead.addEventListener('pointermove', onMove);
+        thead.addEventListener('pointerup', onUp);
+        thead.addEventListener('pointercancel', onUp);
+      });
+    });
+  }
 
   // Rời trang khi chưa lưu mẫu -> hỏi lại
   document.addEventListener('click', async (e) => {
@@ -616,6 +736,9 @@
     .finally(() => {
       captureOriginals();
       restoreTextData();
+      document.querySelectorAll('.invoice-sheet').forEach(updateAmountWords);
+      applyColWidths();
+      setupColumnResize();
       setupEditableElements();
       markTemplateFields();
       setupDeleteButtons();

@@ -450,7 +450,7 @@ fn print_defaults() -> Map<String, J> {
         "fontSize": "normal", "margin": "normal", "rowHeight": "normal",
         "imagePosition": "none", "imageSize": "medium", "imageData": "",
         "hidePayment": false, "hideSignatures": false, "hideFooter": false,
-        "textData": {},
+        "textData": {}, "colWidths": {},
     }) {
         J::Object(m) => m,
         _ => unreachable!(),
@@ -514,6 +514,24 @@ fn normalize_print_options(data: &Map<String, J>, current: &Map<String, J>) -> R
         }
     }
     out.insert("textData".into(), J::Object(text_out));
+
+    // Độ rộng cột bảng (kéo như Excel): { "bill": [8.5, 40, ...], ... } — đơn vị % bề rộng bảng
+    let cols = data.get("colWidths").or_else(|| current.get("colWidths"));
+    let mut cols_out = Map::new();
+    if let Some(J::Object(obj)) = cols {
+        for (kind, widths) in obj.iter().take(8) {
+            let valid_kind = !kind.is_empty() && kind.len() <= 20 && kind.chars().all(|c| c.is_ascii_alphanumeric());
+            let Some(arr) = widths.as_array().filter(|a| valid_kind && (1..=16).contains(&a.len())) else { continue };
+            let nums: Option<Vec<J>> = arr
+                .iter()
+                .map(|v| v.as_f64().filter(|f| f.is_finite()).map(|f| json!((f.clamp(1.0, 100.0) * 100.0).round() / 100.0)))
+                .collect();
+            if let Some(nums) = nums {
+                cols_out.insert(kind.clone(), J::Array(nums));
+            }
+        }
+    }
+    out.insert("colWidths".into(), J::Object(cols_out));
     Ok(out)
 }
 

@@ -212,6 +212,14 @@ async fn full_flow_on_fresh_db() {
     assert_eq!(opts["options"]["hideFooter"], true);
     assert_eq!(opts["options"]["imageData"], "");
     assert_eq!(c.get("/bills/print-options").await.json()["textData"]["a"], "b");
+    let opts = c
+        .post_json("/bills/print-options", json!({"colWidths": {"bill": [8, 300, -5, 20.123], "bad-key": [1], "x": ["a"]}}))
+        .await
+        .json();
+    assert_eq!(opts["options"]["colWidths"], json!({"bill": [8.0, 100.0, 1.0, 20.12]}));
+    // Không gửi colWidths -> giữ giá trị đã lưu
+    c.post_json("/bills/print-options", json!({"fontSize": "small"})).await;
+    assert_eq!(c.get("/bills/print-options").await.json()["colWidths"]["bill"][0], 8.0);
 
     // Excel
     for url in ["/products/export", "/bills/export", &format!("/bills/{bill_id}/excel")] {
