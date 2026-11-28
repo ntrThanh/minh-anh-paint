@@ -1,29 +1,23 @@
-# Python
-__pycache__/
-*.py[cod]
-venv/
-.venv/
-
-# Dữ liệu chạy thật (không đưa lên GitHub)
-instance/
-data/
-app/backup/
-*.db-wal
-*.db-shm
-.~lock*
-
-# Build PyInstaller
-build/
-dist/
-dist.zip
-*.zip
-
-# Editor / tool
-.agents/
-.codex/
-Desktop (create shortcut)
-
-# Rust / Tauri
+# Rust / Tauri build output
 desktop/target/
 desktop/src-tauri/gen/
+
+# Local runtime data (sma-server default data directory)
+data/
+desktop/data/
 desktop/core/data/
+*.db-wal
+*.db-shm
+
+# Signing keys must never be committed
+*.key
+*.key.pub
+*.password
+
+# Editor and tooling
+.agents/
+.codex/
+.claude/settings.local.json
+.~lock*
+.DS_Store
+Thumbs.db
