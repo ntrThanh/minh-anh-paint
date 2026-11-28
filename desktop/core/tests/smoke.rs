@@ -269,14 +269,11 @@ async fn full_flow_on_fresh_db() {
     let _ = std::fs::remove_dir_all(dir);
 }
 
-/// Mở được DB thật của bản Python (bản sao), hiển thị đúng dữ liệu cũ.
+/// Mở được DB tạo bởi bản Python cũ (schema gốc, chưa migrate), hiển thị đúng dữ liệu.
+/// File mẫu: tests/fixtures/legacy_python.db (tạo từ SCHEMA_SQL của app/database.py trước khi gỡ bản Python).
 #[tokio::test]
 async fn opens_legacy_python_db() {
-    let legacy = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../instance/minhanh.db");
-    if !legacy.exists() {
-        eprintln!("Bỏ qua: không có {}", legacy.display());
-        return;
-    }
+    let legacy = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/legacy_python.db");
     let dir = temp_dir("legacy");
     std::fs::copy(&legacy, dir.join("minhanh.db")).unwrap();
     let mut c = Client::new(dir.clone());
@@ -288,7 +285,7 @@ async fn opens_legacy_python_db() {
             db.query_row("SELECT COUNT(*) FROM bills", [], |r| r.get(0)).unwrap(),
         )
     };
-    println!("DB cũ: {products} sản phẩm, {bills} hóa đơn");
+    assert_eq!((products, bills), (3, 2), "dữ liệu trong DB mẫu của bản Python");
     for p in PAGES {
         let r = c.get(p).await;
         assert_eq!(r.status, StatusCode::OK, "{p}: {}", r.text());

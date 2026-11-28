@@ -1,4 +1,4 @@
-//! SQLite: cùng schema với bản Python (app/database.py) để đọc thẳng file minhanh.db cũ.
+//! SQLite: giữ nguyên schema của bản Python cũ để mở thẳng file minhanh.db do bản đó tạo ra.
 
 use std::path::Path;
 
