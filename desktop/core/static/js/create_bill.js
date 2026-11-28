@@ -137,12 +137,16 @@ function loadDraft() {
   }
 }
 
+function escapeAttr(value) {
+  return String(value).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
 function renderBillItems() {
   billItemsBody.innerHTML = '';
   let subtotal = 0;
 
   if (billItems.length === 0) {
-    billItemsBody.innerHTML = '<tr><td colspan="7" class="center muted bill-empty-row">Chưa có sản phẩm nào trong hóa đơn.</td></tr>';
+    billItemsBody.innerHTML = '<tr><td colspan="8" class="center muted bill-empty-row">Chưa có sản phẩm nào trong hóa đơn.</td></tr>';
   }
 
   billItems.forEach((item, index) => {
@@ -159,9 +163,10 @@ function renderBillItems() {
       <td>${item.product_code}</td>
       <td>
         <div class="line-product-name">${item.product_name}</div>
-        <div class="line-product-meta">Tồn kho: ${item.stock ?? '-'}${item.product_unit ? ' | ĐVT: ' + item.product_unit : ''}</div>
+        <div class="line-product-meta">Tồn kho: ${item.stock ?? '-'}</div>
       </td>
       <td><input type="number" min="1" value="${item.quantity}" data-index="${index}" data-field="quantity" class="form-input line-input"></td>
+      <td><input type="text" list="bill_unit_options" maxlength="30" value="${escapeAttr(item.product_unit || '')}" placeholder="ĐVT" data-index="${index}" data-field="product_unit" class="form-input line-input line-unit-input"></td>
       <td><input type="text" inputmode="numeric" value="${formattedPrice}" data-index="${index}" data-field="unit_price" class="form-input line-input line-price-input"></td>
       <td class="line-subtotal">${formatMoney(item.subtotal)}</td>
       <td><button type="button" class="btn btn-sm btn-danger remove-item" data-index="${index}">Xóa</button></td>
@@ -185,6 +190,8 @@ function renderBillItems() {
       const field = e.target.dataset.field;
       if (field === 'unit_price') {
         billItems[idx][field] = typeof MoneyInput !== 'undefined' ? MoneyInput.parseNumber(e.target.value) : Number(e.target.value || 0);
+      } else if (field === 'product_unit') {
+        billItems[idx][field] = e.target.value.trim();
       } else {
         billItems[idx][field] = Number(e.target.value || 0);
       }

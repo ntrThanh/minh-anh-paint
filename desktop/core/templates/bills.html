@@ -32,7 +32,7 @@
       </thead>
       <tbody>
         {% for bill in bills %}
-        <tr data-bill-id="{{ bill.id }}" data-total-amount="{{ bill.total_amount }}">
+        <tr data-bill-id="{{ bill.id }}" data-sale-date="{{ bill.sale_date[:10] }}" data-total-amount="{{ bill.total_amount }}">
           <td style="text-align: center;">
             <input type="checkbox" class="bill-checkbox" value="{{ bill.id }}" data-amount="{{ bill.total_amount }}">
           </td>
@@ -41,7 +41,7 @@
           <td>{{ bill.buyer_phone or '—' }}</td>
           <td>{{ bill.buyer_address or '—' }}</td>
           <td>{{ bill.seller_name }}</td>
-          <td>{{ bill.sale_date[:16]|replace('T', ' ') }}</td>
+          <td>{{ bill.sale_date|vndate(true) }}</td>
           <td>{{ (bill.total_amount)|money }} đ</td>
           <td>
             <div class="action-row">
@@ -200,6 +200,51 @@
     cb.addEventListener('change', updateSelectionState);
   });
 
+  // Bấm vào bất kỳ chỗ nào trên dòng (trừ các nút) để chọn/bỏ chọn.
+  // Giữ Shift rồi bấm để chọn cả một loạt dòng liền nhau.
+  const billsBody = document.querySelector('.bills-table tbody');
+  const isRowVisible = (cb) => cb.closest('tr')?.style.display !== 'none';
+  let lastClickedCb = null;
+
+  billsBody?.addEventListener('mousedown', (e) => {
+    // Shift+bấm: không bôi đen chữ giữa hai dòng
+    if (e.shiftKey && e.target.closest('tr[data-bill-id]')) e.preventDefault();
+  });
+
+  billsBody?.addEventListener('click', (e) => {
+    const row = e.target.closest('tr[data-bill-id]');
+    if (!row || e.target.closest('a, button, form, select, textarea')) return;
+    const cb = row.querySelector('.bill-checkbox');
+    if (!cb) return;
+    const onCheckbox = e.target === cb;
+    // Đang bôi đen chữ (vd: copy số điện thoại) thì không tính là bấm chọn
+    if (!onCheckbox && !e.shiftKey && String(window.getSelection?.() || '').length > 0) return;
+    if (!onCheckbox) cb.checked = !cb.checked;
+
+    if (e.shiftKey && lastClickedCb && lastClickedCb !== cb) {
+      const visible = Array.from(billCheckboxes).filter(isRowVisible);
+      const from = visible.indexOf(lastClickedCb);
+      const to = visible.indexOf(cb);
+      if (from >= 0 && to >= 0) {
+        visible.slice(Math.min(from, to), Math.max(from, to) + 1).forEach((x) => { x.checked = cb.checked; });
+      }
+    }
+    lastClickedCb = cb;
+    updateSelectionState();
+  });
+
+  // Bấm vào ô tiêu đề cột đầu cũng chọn/bỏ chọn tất cả
+  selectAllCheckbox?.closest('th')?.addEventListener('click', (e) => {
+    if (e.target !== selectAllCheckbox) selectAllCheckbox.click();
+  });
+
+  // Esc: bỏ chọn tất cả
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape' || !selectionToolbar?.classList.contains('active')) return;
+    if (e.target.closest?.('input, textarea, select') || document.querySelector('.modal-overlay:not([hidden])')) return;
+    document.getElementById('clear_selection_btn')?.click();
+  });
+
   // REAL-TIME SEARCH & FILTERING SYSTEM
   const filterForm = document.querySelector('.filter-grid');
   if (filterForm) {
@@ -216,7 +261,7 @@
     if (!noResultsRow) {
       noResultsRow = document.createElement('tr');
       noResultsRow.className = 'no-results-row';
-      noResultsRow.innerHTML = '<td colspan="8" class="center muted" style="text-align: center; padding: 24px;">Không tìm thấy hóa đơn nào khớp với bộ lọc.</td>';
+      noResultsRow.innerHTML = '<td colspan="9" class="center muted" style="text-align: center; padding: 24px;">Không tìm thấy hóa đơn nào khớp với bộ lọc.</td>';
       noResultsRow.style.display = 'none';
       tbody.appendChild(noResultsRow);
     }
@@ -270,8 +315,8 @@
         const phone = removeDiacritics(row.cells[3]?.textContent || '');
         const address = removeDiacritics(row.cells[4]?.textContent || '');
         const seller = removeDiacritics(row.cells[5]?.textContent || '');
-        const dateText = (row.cells[6]?.textContent || '').trim(); // e.g. "2026-06-27 15:51"
-        const dateOnly = dateText.substring(0, 10); // "2026-06-27"
+        // Ngày gốc dạng 2026-06-27 (ô hiển thị đã đổi sang 27/06/2026 nên không đọc từ chữ)
+        const dateOnly = row.dataset.saleDate || '';
 
         let matchQ = true;
         if (qValue) {

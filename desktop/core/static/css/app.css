@@ -244,10 +244,11 @@ tr:hover td { background: #fbfdff; }
 .product-choice-meta span { color: var(--muted); font-size: .78rem; }
 .product-choice-meta strong { color: var(--primary); }
 .product-choice .btn { grid-row: 1 / span 2; grid-column: 2; align-self: start; }
-.bill-lines-table { min-width: 860px; }
+.bill-lines-table { min-width: 960px; }
 .bill-lines-table th:first-child, .bill-lines-table td:first-child { width: 68px; }
 .bill-lines-table th:nth-child(4), .bill-lines-table td:nth-child(4) { width: 120px; }
-.bill-lines-table th:nth-child(5), .bill-lines-table td:nth-child(5) { width: 150px; }
+.bill-lines-table th:nth-child(5), .bill-lines-table td:nth-child(5) { width: 110px; }
+.bill-lines-table th:nth-child(6), .bill-lines-table td:nth-child(6) { width: 150px; }
 .bill-lines-table th:last-child, .bill-lines-table td:last-child { width: 86px; }
 .line-input { padding: 8px 10px; border-radius: 8px; }
 .line-product-name { font-weight: 700; }
@@ -870,6 +871,12 @@ input[type="date"][value=""]:not(:focus)::-webkit-datetime-edit { color: #9ca3af
 .invoice-table tbody tr:hover .delete-row-btn { opacity: 1; }
 .add-row-btn { font-family: Arial, Helvetica, sans-serif; }
 
+/* Kéo đổi độ rộng cột (giống Excel) */
+.invoice-table.col-resize-hover th,
+.invoice-table.is-col-resizing th { cursor: col-resize; }
+.invoice-table.is-col-resizing th { outline: none !important; background: #fff8dc !important; }
+body.col-resizing, body.col-resizing * { cursor: col-resize !important; user-select: none; }
+
 /* Cỡ chữ: nhân cỡ chữ các phần của hóa đơn theo hệ số --pf (không dùng zoom để bảng không tràn trang) */
 body.print-font-small { --pf: .88; }
 body.print-font-large { --pf: 1.12; }
@@ -935,6 +942,23 @@ body.print-hide-footer .invoice-footer, body.print-hide-footer .invoice-footer-t
 .bills-table td:nth-child(7), .bills-table td:nth-child(8) { white-space: nowrap; }
 .bills-table .action-row { flex-wrap: nowrap; }
 .bills-table td:nth-child(8) { font-weight: 700; }
+
+/* Chọn hóa đơn: bấm cả dòng, ô tích to, dòng đã chọn nổi rõ */
+.bills-table tbody tr[data-bill-id] { cursor: pointer; }
+.bills-table tbody tr[data-bill-id] .action-row { cursor: default; }
+.bills-table th:first-child { cursor: pointer; }
+.bills-table .bill-checkbox,
+.bills-table #select_all_bills {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  vertical-align: middle;
+  cursor: pointer;
+  accent-color: var(--primary-2);
+}
+.bills-table tbody tr.selected-row td { background: #e3edfb; }
+.bills-table tbody tr.selected-row:hover td { background: #d8e6f9; }
+.bills-table tbody tr.selected-row td:first-child { box-shadow: inset 4px 0 0 var(--primary-2); }
 
 @media (max-width: 1700px) {
   .sidebar { width: 240px; padding: 22px 14px; }

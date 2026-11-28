@@ -56,10 +56,15 @@
     <div class="table-wrap">
       <table class="bill-lines-table">
         <thead>
-          <tr><th>STT</th><th>Mã SP</th><th>Tên sản phẩm</th><th>Số lượng</th><th>Đơn giá</th><th>Thành tiền</th><th></th></tr>
+          <tr><th>STT</th><th>Mã SP</th><th>Tên sản phẩm</th><th>Số lượng</th><th>Đơn vị</th><th>Đơn giá</th><th>Thành tiền</th><th></th></tr>
         </thead>
         <tbody id="bill_items"></tbody>
       </table>
+      <datalist id="bill_unit_options">
+        <option value="thùng"><option value="lon"><option value="kg"><option value="lít">
+        <option value="bộ"><option value="hộp"><option value="cái"><option value="cuộn">
+        <option value="m²"><option value="can"><option value="bao"><option value="chai">
+      </datalist>
     </div>
     <div class="bill-summary-panel">
       <div>Tạm tính</div>
