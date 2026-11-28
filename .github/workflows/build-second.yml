@@ -1,13 +1,15 @@
 # Build bản phụ "SonMinhAnh2" (chạy song song với bản chính, dữ liệu riêng) cho Windows.
 # Chạy tay: GitHub -> Actions -> "Build bản phụ" -> Run workflow.
-# File cài đặt (*_x64-setup.exe) nằm trong mục Artifacts của lần chạy.
+# File cài đặt được đưa lên release "ban-phu" (pre-release, không phải "Latest" nên không ảnh hưởng
+# kênh cập nhật của bản chính). Link tải cố định cho khách:
+#   https://github.com/<owner>/<repo>/releases/download/ban-phu/SonMinhAnh2-setup.exe
 name: Build bản phụ
 
 on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   windows:
@@ -29,8 +31,19 @@ jobs:
         working-directory: desktop
         run: npx --yes @tauri-apps/cli@^2 build --config src-tauri/tauri.second.conf.json --bundles nsis
 
-      - uses: actions/upload-artifact@v4
-        with:
-          name: SonMinhAnh2-windows
-          path: desktop/target/release/bundle/nsis/*-setup.exe
-          if-no-files-found: error
+      - name: Đưa lên release "ban-phu"
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          FILES=(desktop/target/release/bundle/nsis/*-setup.exe)
+          [ "${#FILES[@]}" -eq 1 ] || { echo "::error::Cần đúng 1 file setup, thấy: ${FILES[*]}"; exit 1; }
+          cp "${FILES[0]}" SonMinhAnh2-setup.exe
+          if ! gh release view ban-phu > /dev/null 2>&1; then
+            gh release create ban-phu --target "$GITHUB_SHA" --prerelease --latest=false \
+              --title "Sơn Minh Anh 2 (bản phụ)" \
+              --notes $'Bản cài thứ hai, chạy song song với bản chính, dữ liệu riêng (%APPDATA%\\SonMinhAnh2).\nWindows: tải SonMinhAnh2-setup.exe và cài. Cập nhật: tải lại file này và cài đè.'
+          fi
+          gh release upload ban-phu SonMinhAnh2-setup.exe --clobber
+          echo "Link tải: https://github.com/$GITHUB_REPOSITORY/releases/download/ban-phu/SonMinhAnh2-setup.exe"

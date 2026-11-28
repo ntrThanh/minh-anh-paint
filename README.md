@@ -215,8 +215,11 @@ cd desktop
 npx @tauri-apps/cli@^2 build --config src-tauri/tauri.second.conf.json
 ```
 
-To get the Windows installer without a Windows machine, run the **Build bản phụ** workflow
-(Actions > Run workflow) and download the `SonMinhAnh2-windows` artifact.
+To publish the Windows installer, run the **Build bản phụ** workflow (Actions > Run workflow).
+It uploads `SonMinhAnh2-setup.exe` to the `ban-phu` pre-release, which never becomes the latest
+release, so the main application's update channel is unaffected. Customers download it from:
+
+https://github.com/ntrThanh/minh-anh-paint/releases/download/ban-phu/SonMinhAnh2-setup.exe
 
 ## Database schema and migrations
 
