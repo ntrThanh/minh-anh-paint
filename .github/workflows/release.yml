@@ -38,18 +38,19 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG: ${{ github.ref_name }}
         run: |
-          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --draft \
-            --title "Sơn Minh Anh $TAG" \
-            --notes $'Cập nhật: mở app, bấm "Cập nhật phần mềm" -> "Cập nhật ngay".\nCài mới: Windows tải file *_x64-setup.exe, Linux tải file *.AppImage.'
-          # Release nháp có thể chưa xuất hiện ngay trong danh sách sau khi tạo.
-          # Đọc trực tiếp theo tag và thử lại để không bỏ qua toàn bộ job build.
-          ID=""
-          for attempt in {1..10}; do
-            ID=$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$TAG" --jq '.id' 2>/dev/null || true)
-            if [ -n "$ID" ]; then break; fi
-            sleep 2
-          done
-          test -n "$ID"
+          # Lưu ý: API "releases/tags/<tag>" KHÔNG trả về release nháp -> không dùng được ở đây.
+          # Chạy lại workflow cho cùng tag: dùng lại bản nháp đã có (danh sách releases có cả bản nháp).
+          ID=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
+                 --jq "[.[] | select(.tag_name == \"$TAG\" and .draft)][0].id // empty")
+          if [ -z "$ID" ]; then
+            NOTES=$'Cập nhật: mở app, bấm "Cập nhật phần mềm" -> "Cập nhật ngay".\nCài mới: Windows tải file *_x64-setup.exe, Linux tải file *.AppImage.'
+            # Tạo qua API để lấy ID ngay trong kết quả trả về (không phải tìm lại)
+            ID=$(gh api -X POST "repos/$GITHUB_REPOSITORY/releases" \
+                   -f tag_name="$TAG" -f name="Sơn Minh Anh $TAG" -f body="$NOTES" -F draft=true \
+                   --jq '.id')
+          fi
+          [[ "$ID" =~ ^[0-9]+$ ]] || { echo "::error::Không lấy được ID release nháp: $ID"; exit 1; }
+          echo "Release nháp: $ID"
           echo "release_id=$ID" >> "$GITHUB_OUTPUT"
 
   # 2. Build lần lượt từng nền tảng (max-parallel: 1) để latest.json được GỘP, không bị ghi đè
