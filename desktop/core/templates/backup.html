@@ -17,7 +17,7 @@
         {% for file in files %}
         <tr>
           <td>{{ file.filename }}</td>
-          <td>{{ file.created_at[:16] }}</td>
+          <td>{{ file.created_at|vndate(true) }}</td>
           <td>{{ (file.file_size / 1024)|money }} KB</td>
           <td><span class="badge {% if file.is_manual %}warning{% else %}success{% endif %}">{{ 'Thủ công' if file.is_manual else 'Tự động' }}</span></td>
           <td>

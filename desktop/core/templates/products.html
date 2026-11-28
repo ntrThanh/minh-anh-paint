@@ -30,7 +30,7 @@
           <td>{{ product.unit or '—' }}</td>
           <td>{{ (product.unit_price)|money }} đ</td>
           <td><span class="badge {% if product.stock <= 10 %}danger{% else %}success{% endif %}">{{ product.stock }}</span></td>
-          <td>{{ product.created_at[:10] }}</td>
+          <td>{{ product.created_at|vndate }}</td>
           <td>
             <div class="action-row">
               <a class="btn btn-sm btn-secondary" href="{{ url_for('products.edit', product_id=product.id) }}">Sửa</a>

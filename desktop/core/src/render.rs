@@ -113,6 +113,15 @@ fn money(value: Value) -> String {
     crate::util::format_money(n)
 }
 
+/// Filter `vndate`: "2026-11-28T09:10:00" -> "28/11/2026", `vndate(true)` -> "28/11/2026 09:10".
+fn vndate(value: Value, with_time: Option<bool>) -> String {
+    if value.is_undefined() || value.is_none() {
+        return String::new();
+    }
+    let s = value.as_str().map(str::to_owned).unwrap_or_else(|| value.to_string());
+    crate::util::vn_date(&s, with_time.unwrap_or(false))
+}
+
 pub fn build_env() -> Environment<'static> {
     let mut env = Environment::new();
     env.set_loader(|name| {
@@ -121,6 +130,7 @@ pub fn build_env() -> Environment<'static> {
     // Cho phép cú pháp kiểu Python: dict.get(...), str.upper()...
     env.set_unknown_method_callback(minijinja_contrib::pycompat::unknown_method_callback);
     env.add_filter("money", money);
+    env.add_filter("vndate", vndate);
     env.add_function("url_for", url_for);
     // Escape HTML giống Jinja/MarkupSafe (không đổi "/" thành &#x2f;)
     env.set_formatter(|out, state, value| {
@@ -223,3 +233,19 @@ pub fn attachment(bytes: Vec<u8>, filename: &str, content_type: &str) -> Respons
 }
 
 pub const XLSX_MIME: &str = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn vndate_formats_day_month_year() {
+        let v = |s: &str| Value::from(s);
+        assert_eq!(vndate(v("2026-11-28T09:10:00"), None), "28/11/2026");
+        assert_eq!(vndate(v("2026-11-28T09:10:00"), Some(true)), "28/11/2026 09:10");
+        assert_eq!(vndate(v("2026-07-04 21:13"), Some(true)), "04/07/2026 21:13");
+        assert_eq!(vndate(v("2026-07-04"), Some(true)), "04/07/2026");
+        assert_eq!(vndate(v("hôm nay"), None), "hôm nay");
+        assert_eq!(vndate(Value::from(()), None), "");
+    }
+}

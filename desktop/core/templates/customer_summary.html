@@ -242,7 +242,7 @@
       <div class="dashed-divider"></div>
       <div class="customer-info-row">
         <div class="customer-col">
-          <div class="customer-line"><strong>Lần mua gần nhất:</strong> {{ summary.last_purchase[:10] }}</div>
+          <div class="customer-line"><strong>Lần mua gần nhất:</strong> {{ summary.last_purchase|vndate }}</div>
         </div>
         <div class="customer-col">
           <div class="customer-line"><strong>Tổng thanh toán:</strong> <span class="text-red">{{ (summary.total_amount)|money }} đ</span></div>
@@ -268,7 +268,7 @@
         <tr>
           <td>{{ loop.index }}</td>
           <td>{{ bill.code }}</td>
-          <td>{{ bill.sale_date[:10] }}</td>
+          <td>{{ bill.sale_date|vndate }}</td>
           <td>{{ bill.seller_name }}</td>
           <td>{{ (bill.subtotal_amount or bill.total_amount)|money }}</td>
           <td>{{ (bill.discount_amount or 0)|money }}</td>
@@ -344,6 +344,7 @@
     </div>
   </main>
 
+  <script src="{{ url_for('static', filename='js/money_input.js') }}"></script>
   <script src="{{ url_for('static', filename='js/print_options.js') }}"></script>
   {% if request.args.get('autoprint') %}
   <script>

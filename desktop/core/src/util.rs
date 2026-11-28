@@ -124,3 +124,23 @@ mod tests {
         assert_eq!(j_int(Some(&J::from(2.0))), Some(2));
     }
 }
+
+/// Ngày kiểu Việt Nam: "2026-11-28T09:10:00" -> "28/11/2026", có giờ -> "28/11/2026 09:10".
+/// Chuỗi không đúng dạng ngày thì giữ nguyên.
+pub fn vn_date(s: &str, with_time: bool) -> String {
+    let (Some(y), Some(m), Some(d)) = (s.get(0..4), s.get(5..7), s.get(8..10)) else { return s.to_string() };
+    let is_date = s.as_bytes()[4] == b'-'
+        && s.as_bytes()[7] == b'-'
+        && [y, m, d].iter().all(|p| p.bytes().all(|b| b.is_ascii_digit()));
+    if !is_date {
+        return s.to_string();
+    }
+    let mut out = format!("{d}/{m}/{y}");
+    if with_time {
+        if let Some(hm) = s.get(11..16).filter(|hm| hm.as_bytes()[2] == b':') {
+            out.push(' ');
+            out.push_str(hm);
+        }
+    }
+    out
+}

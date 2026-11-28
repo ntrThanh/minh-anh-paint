@@ -6,7 +6,7 @@ use rust_xlsxwriter::{Color, Format, FormatAlign, Workbook, Worksheet, XlsxError
 
 use crate::db::{query, Row, RowExt};
 use crate::render::{attachment, XLSX_MIME};
-use crate::util::now_local;
+use crate::util::{now_local, vn_date};
 
 pub enum Cell {
     S(String),
@@ -109,10 +109,6 @@ impl<'a> Sheet<'a> {
     }
 }
 
-fn prefix(s: &str, n: usize) -> String {
-    s.chars().take(n).collect()
-}
-
 /// `a or b` của Python cho số tiền.
 fn or_f64(row: &Row, a: &str, b: &str) -> f64 {
     let v = row.f64(a);
@@ -140,7 +136,7 @@ pub fn products_excel(conn: &Connection) -> anyhow::Result<Response> {
                 r.str("unit").into(),
                 r.f64("unit_price").into(),
                 r.i64("stock").into(),
-                prefix(r.str("created_at"), 10).into(),
+                vn_date(r.str("created_at"), false).into(),
             ])?;
         }
         s.finish()?;
@@ -177,7 +173,7 @@ pub fn bills_excel(conn: &Connection, date_from: &str, date_to: &str) -> anyhow:
                 b.f64("discount_amount").into(),
                 b.f64("total_amount").into(),
                 b.str("seller_name").into(),
-                prefix(b.str("sale_date"), 10).into(),
+                vn_date(b.str("sale_date"), false).into(),
             ])?;
         }
         s.finish()?;
@@ -211,7 +207,7 @@ pub fn bill_detail_excel(bill: &Row, items: &[Row]) -> anyhow::Result<Response> 
         s.title("CỬA HÀNG SƠN MINH ANH", &title)?;
         let plain = Format::new();
         s.title(&format!("Mã hóa đơn: {}", bill.str("code")), &plain)?;
-        s.title(&format!("Ngày mua: {}", prefix(bill.str("sale_date"), 16)), &plain)?;
+        s.title(&format!("Ngày mua: {}", vn_date(bill.str("sale_date"), true)), &plain)?;
         s.title(&format!("Người mua: {}", bill.str("buyer_name")), &plain)?;
         s.title(&format!("SĐT: {}", bill.str("buyer_phone")), &plain)?;
         s.title(&format!("Địa chỉ: {}", bill.str("buyer_address")), &plain)?;

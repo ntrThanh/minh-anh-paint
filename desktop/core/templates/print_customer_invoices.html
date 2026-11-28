@@ -225,7 +225,7 @@
         <h2>HÓA ĐƠN BÁN HÀNG</h2>
         <div class="invoice-meta-box">
           <div>Mã hóa đơn: <strong>{{ bill.code }}</strong></div>
-          <div>Ngày: <strong>{{ bill.sale_date[:10] }}</strong></div>
+          <div>Ngày: <strong>{{ bill.sale_date|vndate }}</strong></div>
         </div>
       </div>
     </header>
@@ -333,6 +333,7 @@
   </main>
   {% endfor %}
 
+  <script src="{{ url_for('static', filename='js/money_input.js') }}"></script>
   <script src="{{ url_for('static', filename='js/print_options.js') }}"></script>
   {% if request.args.get('autoprint') %}
   <script>

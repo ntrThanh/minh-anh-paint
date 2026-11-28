@@ -255,7 +255,7 @@
         <div class="compact-list-item">
           <div>
             <div class="compact-title" style="font-weight: 700;" title="{{ bill.buyer_name }}">{{ bill.buyer_name }}</div>
-            <div class="compact-subtitle">{{ bill.sale_date[8:10] }}/{{ bill.sale_date[5:7] }} {{ bill.sale_date[11:16] }} | {{ bill.seller_name }}</div>
+            <div class="compact-subtitle">{{ bill.sale_date|vndate(true) }} | {{ bill.seller_name }}</div>
           </div>
           <div style="text-align: right;">
             <div class="compact-metric" style="color: #16a34a;">{{ (bill.total_amount)|money }} đ</div>
