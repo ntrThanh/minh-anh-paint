@@ -12,6 +12,11 @@ use tauri_plugin_updater::{Update, UpdaterExt};
 
 const APP_TITLE: &str = "Sơn Minh Anh";
 
+/// Bản chính. Bản phụ (build bằng tauri.second.conf.json) có identifier/productName khác
+/// nên có thư mục dữ liệu, cổng, khóa chạy-một-cửa-sổ riêng và không tự cập nhật.
+const MAIN_IDENTIFIER: &str = "vn.sonminhanh.quanlyban";
+const MAIN_PRODUCT: &str = "SonMinhAnh";
+
 /// Cập nhật qua tauri-plugin-updater: đọc latest.json trên GitHub Releases,
 /// tải bộ cài, KIỂM TRA CHỮ KÝ SỐ, cài rồi khởi động lại.
 struct TauriUpdater {
@@ -162,11 +167,23 @@ fn main() {
         .plugin(tauri_plugin_dialog::init())
         .setup(|app| {
             let handle = app.handle().clone();
-            // Windows: %APPDATA%\SonMinhAnh  |  Linux: ~/.local/share/SonMinhAnh
-            let data_dir = app.path().data_dir()?.join("SonMinhAnh");
+            let is_main = app.config().identifier == MAIN_IDENTIFIER;
+            let product = app.config().product_name.clone().unwrap_or_else(|| MAIN_PRODUCT.into());
+            // Bản phụ "SonMinhAnh2" -> hậu tố "2": dùng cho tiêu đề cửa sổ và cổng riêng
+            let suffix = product.strip_prefix(MAIN_PRODUCT).unwrap_or(&product).to_string();
+            let title = if is_main { APP_TITLE.to_string() } else { format!("{APP_TITLE} {suffix}") };
+            // Cổng cố định riêng cho mỗi bản để bản nháp lưu trong trình duyệt không bị mất
+            let port = if is_main {
+                sma_core::DEFAULT_PORT
+            } else {
+                sma_core::DEFAULT_PORT + suffix.parse::<u16>().unwrap_or(2).clamp(2, 100) - 1
+            };
+            // Windows: %APPDATA%\<productName>  |  Linux: ~/.local/share/<productName>
+            let data_dir = app.path().data_dir()?.join(&product);
             let download_dir = app.path().download_dir().unwrap_or_else(|_| data_dir.clone());
 
-            let updater: Option<Arc<dyn UpdateBackend>> = if updater_supported() {
+            // Kênh cập nhật chỉ phát hành bản chính -> bản phụ không tự cập nhật (tránh bị cài đè)
+            let updater: Option<Arc<dyn UpdateBackend>> = if is_main && updater_supported() {
                 Some(Arc::new(TauriUpdater {
                     app: handle.clone(),
                     pending: tokio::sync::Mutex::new(None),
@@ -191,7 +208,7 @@ fn main() {
             let initial_zoom = sma_core::saved_zoom(&state);
             let addr = tauri::async_runtime::block_on(async {
                 sma_core::start_backup_scheduler(state.clone());
-                sma_core::serve(state, sma_core::DEFAULT_PORT).await
+                sma_core::serve(state, port).await
             });
             let addr = match addr {
                 Ok(a) => a,
@@ -203,8 +220,9 @@ fn main() {
 
             let url = format!("http://127.0.0.1:{}/dashboard", addr.port()).parse()?;
             let dl_handle = handle.clone();
+            let dl_title = title.clone();
             let window = WebviewWindowBuilder::new(app, "main", WebviewUrl::External(url))
-                .title(APP_TITLE)
+                .title(&title)
                 .inner_size(1280.0, 820.0)
                 .min_inner_size(960.0, 600.0)
                 .maximized(true)
@@ -224,7 +242,7 @@ fn main() {
                                 (true, None) => "Đã tải xong file vào thư mục Downloads.".to_string(),
                                 _ => "Tải file thất bại.".to_string(),
                             };
-                            dl_handle.dialog().message(msg).title(APP_TITLE).show(|_| {});
+                            dl_handle.dialog().message(msg).title(&dl_title).show(|_| {});
                         }
                         _ => {}
                     }

@@ -1,0 +1,36 @@
+# Build bản phụ "SonMinhAnh2" (chạy song song với bản chính, dữ liệu riêng) cho Windows.
+# Chạy tay: GitHub -> Actions -> "Build bản phụ" -> Run workflow.
+# File cài đặt (*_x64-setup.exe) nằm trong mục Artifacts của lần chạy.
+name: Build bản phụ
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: './desktop -> target'
+
+      - name: Build bộ cài NSIS
+        working-directory: desktop
+        run: npx --yes @tauri-apps/cli@^2 build --config src-tauri/tauri.second.conf.json --bundles nsis
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SonMinhAnh2-windows
+          path: desktop/target/release/bundle/nsis/*-setup.exe
+          if-no-files-found: error

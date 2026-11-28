@@ -196,6 +196,28 @@ npx @tauri-apps/cli@^2 build
 Bundles are written to `desktop/target/release/bundle/`. Local builds are unsigned for updates
 unless `TAURI_SIGNING_PRIVATE_KEY` is set in the environment.
 
+### Second installation on the same machine
+
+`src-tauri/tauri.second.conf.json` builds a separate copy, `SonMinhAnh2`, that installs and runs
+side by side with the main application. Because it has its own identifier and product name, it
+gets its own:
+
+- data directory (`%APPDATA%\SonMinhAnh2\` on Windows, `~/.local/share/SonMinhAnh2/` on Linux)
+- install directory and Start menu entry
+- single-instance lock
+- local port (47392 instead of 47391)
+
+It does not update itself, because the update channel only publishes the main application.
+Install a newer build of it over the existing one to update it.
+
+```bash
+cd desktop
+npx @tauri-apps/cli@^2 build --config src-tauri/tauri.second.conf.json
+```
+
+To get the Windows installer without a Windows machine, run the **Build bản phụ** workflow
+(Actions > Run workflow) and download the `SonMinhAnh2-windows` artifact.
+
 ## Database schema and migrations
 
 `core/src/db.rs` defines the schema and a `SCHEMA_VERSION` stored in `PRAGMA user_version`.

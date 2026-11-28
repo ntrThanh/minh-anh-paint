@@ -1,0 +1,9 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "SonMinhAnh2",
+  "mainBinaryName": "SonMinhAnh2",
+  "identifier": "vn.sonminhanh.quanlyban2",
+  "bundle": {
+    "createUpdaterArtifacts": false
+  }
+}
