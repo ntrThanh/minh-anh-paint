@@ -942,6 +942,14 @@ body.print-hide-footer .invoice-footer, body.print-hide-footer .invoice-footer-t
 .bills-table td:nth-child(7), .bills-table td:nth-child(8) { white-space: nowrap; }
 .bills-table .action-row { flex-wrap: nowrap; }
 .bills-table td:nth-child(8) { font-weight: 700; }
+/* Địa chỉ dài: cắt bằng "…", rê chuột vào để xem đầy đủ */
+.bills-table .cell-address span {
+  display: block;
+  max-width: 260px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 
 /* Chọn hóa đơn: bấm cả dòng, ô tích to, dòng đã chọn nổi rõ */
 .bills-table tbody tr[data-bill-id] { cursor: pointer; }
@@ -974,8 +982,9 @@ body.print-hide-footer .invoice-footer, body.print-hide-footer .invoice-footer-t
 }
 @media (max-width: 1400px) {
   .filter-grid { grid-template-columns: minmax(200px, 2fr) repeat(2, minmax(140px, 1fr)) minmax(150px, 1.2fr); }
-  .bills-table td:nth-child(5), .bills-table th:nth-child(5),
+  /* Màn hình hẹp: ẩn cột Người bán (thường giống nhau), vẫn giữ Địa chỉ */
   .bills-table td:nth-child(6), .bills-table th:nth-child(6) { display: none; }
+  .bills-table .cell-address span { max-width: 180px; }
 }
 
 /* Tiêu đề hóa đơn: cột cửa hàng không bị tiêu đề dài chèn ép */

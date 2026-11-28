@@ -39,9 +39,9 @@
           <td>{{ bill.code }}</td>
           <td>{{ bill.buyer_name }}</td>
           <td>{{ bill.buyer_phone or '—' }}</td>
-          <td>{{ bill.buyer_address or '—' }}</td>
+          <td class="cell-address">{% if bill.buyer_address %}<span title="{{ bill.buyer_address }}">{{ bill.buyer_address }}</span>{% else %}<span class="muted">—</span>{% endif %}</td>
           <td>{{ bill.seller_name }}</td>
-          <td>{{ bill.sale_date|vndate(true) }}</td>
+          <td title="{{ bill.sale_date|vndate(true) }}">{{ bill.sale_date|vndate }}</td>
           <td>{{ (bill.total_amount)|money }} đ</td>
           <td>
             <div class="action-row">
