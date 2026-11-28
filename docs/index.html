@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Tải ứng dụng quản lý bán sơn Sơn Minh Anh cho máy tính.">
+  <title>Tải Sơn Minh Anh</title>
+  <style>
+    :root { color-scheme: light; font-family: Arial, Helvetica, sans-serif; }
+    * { box-sizing: border-box; }
+    body { min-height: 100vh; margin: 0; display: grid; place-items: center; padding: 24px 16px; background: #f4f7fb; color: #1f2937; }
+    main { width: min(100%, 480px); padding: 36px; background: #fff; border: 1px solid #d9e2ec; border-radius: 16px; text-align: center; box-shadow: 0 10px 30px rgba(15, 23, 42, .06); }
+    h1 { margin: 0 0 8px; color: #17365d; font-size: 28px; }
+    p { margin: 0; line-height: 1.5; }
+    #version { margin-top: 18px; color: #5c6675; }
+    #download { display: block; margin-top: 24px; padding: 16px 20px; border-radius: 10px; background: #17365d; color: #fff; font-size: 17px; font-weight: 700; text-decoration: none; }
+    #download:hover, #download:focus-visible { background: #244d7e; }
+    #download[aria-disabled="true"] { background: #8d99a6; pointer-events: none; }
+    #download small { display: block; margin-top: 4px; font-size: 13px; font-weight: 400; opacity: .85; }
+    #other { display: inline-block; margin-top: 12px; color: #5c6675; font-size: 14px; }
+
+    #steps { margin-top: 28px; padding-top: 22px; border-top: 1px dashed #d9e2ec; text-align: left; }
+    #steps[hidden] { display: none; }
+    #steps h2 { margin: 0 0 4px; color: #17365d; font-size: 18px; }
+    #steps .hint { color: #5c6675; font-size: 14px; }
+    #steps ol { margin: 16px 0 0; padding: 0; list-style: none; counter-reset: step; }
+    #steps li { position: relative; padding: 0 0 16px 40px; line-height: 1.5; counter-increment: step; }
+    #steps li::before {
+      content: counter(step); position: absolute; left: 0; top: -2px;
+      width: 28px; height: 28px; display: grid; place-items: center;
+      border-radius: 50%; background: #e3edfb; color: #17365d; font-weight: 700;
+    }
+    #steps li:last-child { padding-bottom: 0; }
+    #steps b { color: #17365d; }
+    #steps code { padding: 1px 5px; border-radius: 4px; background: #f1f5f9; font-size: 13px; word-break: break-all; }
+    #retry { margin-top: 18px; font-size: 14px; color: #5c6675; }
+    a { color: #244d7e; }
+    @media (max-width: 480px) { main { padding: 28px 20px; } }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Sơn Minh Anh</h1>
+    <p>Ứng dụng quản lý bán sơn cho máy tính</p>
+    <p id="version" role="status">Đang kiểm tra bản mới nhất...</p>
+    <a id="download" href="https://github.com/ntrThanh/minh-anh-paint/releases/latest" aria-disabled="true">Đang chuẩn bị...</a>
+    <a id="other" href="https://github.com/ntrThanh/minh-anh-paint/releases/latest">Tải bản cho máy khác</a>
+
+    <section id="steps" hidden aria-live="polite">
+      <h2>Đang tải xuống...</h2>
+      <p class="hint">Tải xong thì làm theo các bước dưới đây để cài đặt.</p>
+      <ol id="step_list"></ol>
+      <p id="retry">File chưa tự tải về? <a id="retry_link" href="#">Bấm vào đây để tải lại</a>.</p>
+    </section>
+  </main>
+  <script>
+    (() => {
+      const repo = 'ntrThanh/minh-anh-paint';
+      const releasesUrl = `https://github.com/${repo}/releases/latest`;
+      const $ = (id) => document.getElementById(id);
+      const version = $('version');
+      const download = $('download');
+      const steps = $('steps');
+
+      const platform = navigator.userAgentData?.platform || navigator.platform || navigator.userAgent || '';
+      const os = /win/i.test(platform) ? 'windows' : /linux/i.test(platform) ? 'linux' : 'other';
+
+      // Mỗi loại file: cách nhận diện + các bước cài (tên file thật được chèn vào {file})
+      const kinds = {
+        setup: {
+          os: 'windows', label: 'Tải cho Windows', match: /(?:x64|x86_64)-setup\.exe$/i,
+          steps: [
+            'Mở file <code>{file}</code> vừa tải (ở góc trình duyệt hoặc trong thư mục <b>Downloads</b>).',
+            'Nếu Windows hiện <b>"Windows đã bảo vệ máy tính của bạn"</b>: bấm <b>Thông tin thêm</b> rồi bấm <b>Vẫn chạy</b>.',
+            'Bấm <b>Next</b> → <b>Install</b>, chờ chạy xong rồi bấm <b>Finish</b>.',
+            'Mở ứng dụng bằng biểu tượng <b>SonMinhAnh</b> trên màn hình hoặc trong menu Start. Các lần cập nhật sau app tự báo, không cần tải lại.',
+          ],
+        },
+        zip: {
+          os: 'windows', label: 'Tải cho Windows', match: /win.*\.zip$/i,
+          steps: [
+            'Mở thư mục <b>Downloads</b>, chuột phải vào file <code>{file}</code> → <b>Extract All...</b> (Giải nén tất cả) → <b>Extract</b>.',
+            'Mở thư mục vừa giải nén, bấm đúp vào <b>SonMinhAnh.exe</b>.',
+            'Nếu Windows hiện <b>"Windows đã bảo vệ máy tính của bạn"</b>: bấm <b>Thông tin thêm</b> rồi bấm <b>Vẫn chạy</b>.',
+          ],
+        },
+        appimage: {
+          os: 'linux', label: 'Tải cho Linux', match: /\.AppImage$/i,
+          steps: [
+            'Mở thư mục <b>Downloads</b>, chuột phải vào file <code>{file}</code> → <b>Properties</b> (Thuộc tính).',
+            'Sang thẻ <b>Permissions</b>, tích <b>Allow executing file as program</b> (Cho phép chạy như chương trình). <br><span class="hint">Hoặc gõ lệnh: <code>chmod +x ~/Downloads/{file}</code></span>',
+            'Bấm đúp vào file để mở ứng dụng. Các lần cập nhật sau app tự báo, không cần tải lại.',
+          ],
+        },
+      };
+
+      const formatSize = (bytes) => bytes ? `${(bytes / 1048576).toFixed(1).replace('.', ',')} MB` : '';
+      const escapeHtml = (s) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+      const fallback = (message) => {
+        version.textContent = message;
+        download.textContent = 'Xem các bản tải trên GitHub';
+        download.href = releasesUrl;
+        download.removeAttribute('aria-disabled');
+        $('other').hidden = true;
+      };
+
+      const showSteps = (kind, asset) => {
+        const file = escapeHtml(asset.name);
+        $('step_list').innerHTML = kind.steps.map((s) => `<li>${s.replaceAll('{file}', file)}</li>`).join('');
+        $('retry_link').href = asset.browser_download_url;
+        steps.hidden = false;
+        steps.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      };
+
+      fetch(`https://api.github.com/repos/${repo}/releases/latest`, { headers: { Accept: 'application/vnd.github+json' } })
+        .then((response) => {
+          if (!response.ok) throw new Error('Không lấy được bản phát hành');
+          return response.json();
+        })
+        .then((release) => {
+          const assets = Array.isArray(release.assets) ? release.assets : [];
+          // Ưu tiên bộ cài (setup.exe) hơn file nén (.zip)
+          let found = null;
+          for (const kind of Object.values(kinds)) {
+            if (kind.os !== os) continue;
+            const asset = assets.find((a) => kind.match.test(a.name || ''));
+            if (asset?.browser_download_url) { found = { kind, asset }; break; }
+          }
+          if (!found) {
+            fallback(os === 'other'
+              ? 'Ứng dụng hiện có cho Windows và Linux.'
+              : 'Chọn bản tải phù hợp trên GitHub.');
+            return;
+          }
+          const { kind, asset } = found;
+          version.textContent = `Phiên bản mới nhất: ${release.tag_name || 'mới nhất'}`;
+          download.innerHTML = `${kind.label}<small>${escapeHtml(asset.name)} · ${formatSize(asset.size)}</small>`;
+          download.href = asset.browser_download_url;
+          download.removeAttribute('aria-disabled');
+          // Trình duyệt tự tải file (GitHub trả về dạng tệp đính kèm) và trang hiện hướng dẫn cài
+          download.addEventListener('click', () => showSteps(kind, asset));
+        })
+        .catch(() => fallback('Không kiểm tra được phiên bản mới nhất.'));
+    })();
+  </script>
+</body>
+</html>

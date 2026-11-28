@@ -57,6 +57,10 @@ Mỗi bản phát hành được ký số; app chỉ cài bản có chữ ký đ
 
 ## Phát hành bản mới
 
+Trang tải ứng dụng cho người dùng nằm ở `docs/index.html`. Để bật GitHub Pages,
+vào **Settings → Pages**, chọn **Deploy from a branch**, nhánh **main** và thư mục
+**/docs**. Trang tự lấy bản phát hành mới nhất và dẫn tới file cài đặt trên GitHub Releases.
+
 ```bash
 git tag v2.1.0
 git push origin v2.1.0
